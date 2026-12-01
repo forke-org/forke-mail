@@ -170,6 +170,7 @@ func (h *Handler) missingOr(r *http.Request, id, ws string, otherwise error) err
 func writeError(w http.ResponseWriter, r *http.Request, err error) bool {
 	var invalid invalidError
 	var quota *quotaError
+	var planMonthly *planMonthlyError
 	var monthly *monthlyError
 	var warmup *warmupError
 	switch {
@@ -195,6 +196,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) bool {
 		httpx.JSON(w, http.StatusConflict, map[string]any{
 			"error": "warmup_limit", "remaining": warmup.warmup.Remaining(), "required": warmup.required,
 			"cap": warmup.warmup.Cap, "day": warmup.warmup.Day, "ends_at": warmup.warmup.EndsAt,
+		})
+	case errors.As(err, &planMonthly):
+		httpx.JSON(w, http.StatusPaymentRequired, map[string]any{
+			"error": "plan_monthly_limit_reached", "remaining": planMonthly.remaining, "required": planMonthly.required,
 		})
 	case errors.As(err, &quota):
 		httpx.JSON(w, http.StatusPaymentRequired, map[string]any{

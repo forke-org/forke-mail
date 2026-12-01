@@ -9,6 +9,7 @@
  */
 
 import { BellRing, CalendarClock, CreditCard, Globe, HeartPulse, History, UserRound } from 'lucide-react';
+import { useRouter } from 'next/router';
 import { FormEvent, useEffect, useState } from 'react';
 import { Badge, Button, ButtonLink, Callout, Card, Checkbox, DefinitionRow, EmailFrame, Field, FormError, Input, Loading, Meter, PageHeader, Tabs, Textarea } from '../components/ui';
 import { api, describeError } from '../lib/api';
@@ -16,6 +17,7 @@ import { number, rate } from '../lib/format';
 import { useMe, useSession } from '../lib/session';
 import { useToast } from '../lib/toast';
 import AccountSettings from '../components/AccountSettings';
+import BillingSettings from '../components/BillingSettings';
 import DataSettings from '../components/DataSettings';
 import SmtpSettings from '../components/SmtpSettings';
 import DangerZone, { ProjectCard } from '../components/DangerZone';
@@ -31,17 +33,19 @@ const reengagementStarter = `<p>Hi {{first_name}},</p>
 
 function General() {
   const me = useMe();
-  const { trial } = useSession();
-  const { sent_this_month: month, monthly_limit: monthLimit, sent_today: today, daily_limit: daily } = me.quota;
+  const { trial, proTrial } = useSession();
+  const { sent_this_month: month, monthly_limit: monthLimit, workspace_sent_this_month: wsMonth, plan_monthly_limit: planLimit, sent_today: today, daily_limit: daily } = me.quota;
+  const effectiveSent = trial ? me.quota.trial_used : wsMonth;
+  const effectiveCap = trial ? me.quota.trial_limit : planLimit > 0 ? planLimit : monthLimit;
   return (
     <div className="flex flex-col gap-5">
-      <Card title="Plan and usage" icon={CreditCard} actions={<Badge value={me.workspace.plan} />}>
+      <Card title="Plan and usage" icon={CreditCard} actions={<div className="flex items-center gap-2"><Badge value={me.workspace.plan} />{proTrial ? <Badge value="trial" /> : null}<ButtonLink size="sm" href="/settings/?tab=billing">Manage billing</ButtonLink></div>}>
         <div className="grid gap-5 md:grid-cols-3">
           <div>
             <div className="text-[13px] text-muted">{trial ? 'Trial sends' : 'Sent this month'}</div>
-            <div className="mt-1 text-2xl font-semibold text-ink tabular-nums">{number(trial ? me.quota.trial_used : month)}</div>
-            <div className="mb-2 text-xs text-muted">{trial ? `of ${number(me.quota.trial_limit)}` : monthLimit > 0 ? `of ${number(monthLimit)} monthly cap` : 'No monthly cap'}</div>
-            {trial ? <Meter value={me.quota.trial_used} max={me.quota.trial_limit} /> : monthLimit > 0 ? <Meter value={month} max={monthLimit} /> : null}
+            <div className="mt-1 text-2xl font-semibold text-ink tabular-nums">{number(effectiveSent)}</div>
+            <div className="mb-2 text-xs text-muted">{trial ? `of ${number(me.quota.trial_limit)}` : effectiveCap > 0 ? `of ${number(effectiveCap)} monthly allowance` : `Server total: ${number(month)}`}</div>
+            {effectiveCap > 0 ? <Meter value={Math.min(effectiveSent, effectiveCap)} max={effectiveCap} /> : null}
           </div>
           <div>
             <div className="text-[13px] text-muted">Sent today</div>
@@ -55,7 +59,7 @@ function General() {
             <div className="text-xs text-muted">API {rate(me.rate_limits.api_per_second)} requests / s</div>
           </div>
         </div>
-        {monthLimit > 0 ? <p className="mt-5 border-t border-line pt-4 text-xs leading-relaxed text-muted">The monthly cap comes with your plan. Broadcasts that would not fit are refused before they start; transactional mail stops at the cap. It resets on the 1st.</p> : null}
+        {monthLimit > 0 ? <p className="mt-5 border-t border-line pt-4 text-xs leading-relaxed text-muted">The monthly cap comes with your server quota. Broadcasts that would not fit are refused before they start; transactional mail stops at the cap. It resets on the 1st.</p> : null}
       </Card>
       <Card title="Sending identities" icon={Globe} description="Send from any address on a verified domain, or from a verified address." actions={<ButtonLink size="sm" href="/domains/">Manage</ButtonLink>}>
         {me.domains.length ? me.domains.map((d) => (
@@ -221,13 +225,27 @@ function Alerts() {
   );
 }
 
+type SettingsTab = 'general' | 'billing' | 'team' | 'reengagement' | 'alerts' | 'smtp' | 'data' | 'account';
+const validTabs: SettingsTab[] = ['general', 'billing', 'team', 'reengagement', 'alerts', 'smtp', 'data', 'account'];
+
 export default function Settings() {
-  const [tab, setTab] = useState<'general' | 'team' | 'reengagement' | 'alerts' | 'smtp' | 'data' | 'account'>('general');
+  const router = useRouter();
+  const [tab, setTab] = useState<SettingsTab>('general');
+  useEffect(() => {
+    const q = typeof router.query.tab === 'string' ? (router.query.tab as SettingsTab) : null;
+    if (q && validTabs.includes(q)) setTab(q);
+  }, [router.query.tab]);
+
+  const onTab = (next: SettingsTab) => {
+    setTab(next);
+    void router.replace({ pathname: '/settings/', query: next === 'general' ? {} : { tab: next } }, undefined, { shallow: true });
+  };
+
   return (
     <>
-      <PageHeader title="Settings" description="Plan, usage, sending identities and list hygiene for this workspace." />
-      <Tabs className="mb-5" value={tab} onChange={setTab} options={[['general', 'General'], ['team', 'Team'], ['alerts', 'Alerts'], ['reengagement', 'Re-engagement'], ['smtp', 'SMTP'], ['data', 'Data'], ['account', 'Account']]} />
-      {tab === 'general' ? <General /> : tab === 'team' ? <TeamSettings /> : tab === 'alerts' ? <Alerts /> : tab === 'account' ? <AccountSettings /> : tab === 'data' ? <DataSettings /> : tab === 'smtp' ? <SmtpSettings /> : <ReengagementSettings />}
+      <PageHeader title="Settings" description="Plan, billing, usage, sending identities and list hygiene for this workspace." />
+      <Tabs className="mb-5" value={tab} onChange={onTab} options={[['general', 'General'], ['billing', 'Billing'], ['team', 'Team'], ['alerts', 'Alerts'], ['reengagement', 'Re-engagement'], ['smtp', 'SMTP'], ['data', 'Data'], ['account', 'Account']]} />
+      {tab === 'general' ? <General /> : tab === 'billing' ? <BillingSettings /> : tab === 'team' ? <TeamSettings /> : tab === 'alerts' ? <Alerts /> : tab === 'account' ? <AccountSettings /> : tab === 'data' ? <DataSettings /> : tab === 'smtp' ? <SmtpSettings /> : <ReengagementSettings />}
     </>
   );
 }

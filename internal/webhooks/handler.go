@@ -14,6 +14,7 @@ import (
 
 	"forkemail/internal/auth"
 	"forkemail/internal/httpx"
+	"forkemail/internal/plans"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -90,14 +91,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	secret := newSecret()
 	var out Endpoint
 	err := pgx.BeginFunc(r.Context(), h.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(r.Context(), `SELECT id FROM workspaces WHERE id=$1 FOR UPDATE`, ws); err != nil {
+		var plan string
+		if err := tx.QueryRow(r.Context(), `SELECT plan FROM workspaces WHERE id=$1 FOR UPDATE`, ws).Scan(&plan); err != nil {
 			return err
 		}
 		var count int
 		if err := tx.QueryRow(r.Context(), `SELECT count(*) FROM webhook_endpoints WHERE workspace_id=$1`, ws).Scan(&count); err != nil {
 			return err
 		}
-		if count >= 10 {
+		if maxHooks := plans.For(plan).MaxWebhooks; maxHooks > 0 && count >= maxHooks {
 			return errors.New("endpoint_limit")
 		}
 		row := tx.QueryRow(r.Context(), `INSERT INTO webhook_endpoints(workspace_id,url,secret,events,enabled) VALUES($1,$2,$3,$4,true) RETURNING id,url,events,enabled,secret_version,created_at`, ws, b.URL, h.Vault.Seal(secret, ws), b.Events)

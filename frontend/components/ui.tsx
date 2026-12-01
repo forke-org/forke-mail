@@ -284,9 +284,10 @@ const toneClass: Record<Tone, string> = {
 
 const badgeTones: Record<string, Tone> = {
   active: 'green', sent: 'green', delivered: 'green', done: 'green', verified: 'green', paid: 'accent', production: 'green',
-  sending: 'blue', queued: 'blue', scheduled: 'blue', sending_access: 'blue', draft: 'neutral',
-  trial: 'amber', pending: 'amber', delayed: 'amber', soft_bounced: 'amber', paused: 'amber', skipped: 'amber', unsubscribed: 'amber', sandbox: 'amber', reputation_warning: 'amber',
-  bounced: 'red', complained: 'red', failed: 'red', invalid: 'red', revoked: 'red', rejected: 'red', sending_paused: 'red',
+  starter: 'blue', pro: 'accent', scale: 'green', enterprise: 'accent', free: 'neutral',
+  sending: 'blue', queued: 'blue', scheduled: 'blue', sending_access: 'blue', draft: 'neutral', authenticated: 'blue',
+  trial: 'amber', pending: 'amber', delayed: 'amber', soft_bounced: 'amber', paused: 'amber', skipped: 'amber', unsubscribed: 'amber', sandbox: 'amber', reputation_warning: 'amber', created: 'amber',
+  bounced: 'red', complained: 'red', failed: 'red', invalid: 'red', revoked: 'red', rejected: 'red', sending_paused: 'red', halted: 'red', cancelled: 'neutral', completed: 'neutral',
   test: 'amber', live: 'green',
   full_access: 'accent', opened: 'accent', clicked: 'accent', super_admin: 'accent', admin: 'blue',
 };

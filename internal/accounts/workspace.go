@@ -10,6 +10,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"time"
+
 	"forkemail/internal/workspaces"
 
 	"github.com/jackc/pgx/v5"
@@ -23,15 +25,16 @@ type NewWorkspace struct {
 	DailyLimit     int
 	RatePerSec     int
 	TrialSendLimit int
+	TrialEndsAt    *time.Time
 	Warmup         bool
 }
 
 func CreateWorkspace(ctx context.Context, tx pgx.Tx, ws NewWorkspace) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `
-		INSERT INTO workspaces (name, plan, daily_limit, rate_limit_per_sec, trial_send_limit, warmup_until)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() + make_interval(days => $7) END) RETURNING id`,
-		ws.Name, ws.Plan, ws.DailyLimit, ws.RatePerSec, ws.TrialSendLimit, ws.Warmup, workspaces.WarmupDays).Scan(&id)
+		INSERT INTO workspaces (name, plan, daily_limit, rate_limit_per_sec, trial_send_limit, trial_ends_at, warmup_until)
+		VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() + make_interval(days => $8) END) RETURNING id`,
+		ws.Name, ws.Plan, ws.DailyLimit, ws.RatePerSec, ws.TrialSendLimit, ws.TrialEndsAt, ws.Warmup, workspaces.WarmupDays).Scan(&id)
 	return id, err
 }
 

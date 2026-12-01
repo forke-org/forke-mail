@@ -102,6 +102,10 @@ func (h *Handler) AddContact(w http.ResponseWriter, r *http.Request) {
 	}
 	parsed := contacts.Parsed{Rows: []contacts.Row{{Email: email, FirstName: body.FirstName, LastName: body.LastName}}}
 	if _, err := contacts.Import(r.Context(), h.Pool, ws, parsed, contacts.ImportTarget{Tags: []string{tagName}}); err != nil {
+		if errors.Is(err, contacts.ErrContactLimitReached) {
+			fail(w, http.StatusPaymentRequired, "contact_limit_reached")
+			return
+		}
 		httpx.Internal(w, r, err)
 		return
 	}

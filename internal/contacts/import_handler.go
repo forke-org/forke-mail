@@ -45,6 +45,10 @@ func (h *Handler) Import(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusConflict, "email_not_draft")
 		return
 	}
+	if errors.Is(err, ErrContactLimitReached) {
+		httpx.Error(w, http.StatusPaymentRequired, "contact_limit_reached")
+		return
+	}
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return

@@ -11,11 +11,13 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"forkemail/internal/accounts"
 	"forkemail/internal/auth"
 	"forkemail/internal/httpx"
+	"forkemail/internal/plans"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -111,9 +113,16 @@ func (p *Public) Accept(w http.ResponseWriter, r *http.Request) {
 		if taken {
 			return errUsernameTaken
 		}
-		ws, err := accounts.CreateWorkspace(r.Context(), tx, accounts.NewWorkspace{
+		newWS := accounts.NewWorkspace{
 			Name: body.Workspace, Plan: "trial", DailyLimit: p.Workspace.DailyLimit, RatePerSec: p.Workspace.RatePerSec, TrialSendLimit: p.Workspace.SendLimit, Warmup: true,
-		})
+		}
+		if p.Workspace.ProTrial {
+			trialEnds := time.Now().UTC().Add(plans.TrialDays * 24 * time.Hour)
+			newWS = accounts.NewWorkspace{
+				Name: body.Workspace, Plan: plans.PlanPro, DailyLimit: 0, RatePerSec: plans.For(plans.PlanPro).DefaultRateLimitPerSec, TrialEndsAt: &trialEnds, Warmup: true,
+			}
+		}
+		ws, err := accounts.CreateWorkspace(r.Context(), tx, newWS)
 		if err != nil {
 			return err
 		}

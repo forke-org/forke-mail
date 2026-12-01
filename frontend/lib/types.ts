@@ -10,13 +10,15 @@
 
 export type Role = 'super_admin' | 'admin';
 
+export type PlanID = 'trial' | 'paid' | 'free' | 'starter' | 'pro' | 'scale' | 'enterprise';
+
 export interface Me {
   user: { name: string; email: string; role: Role } | null;
   key: { scope: string; prefix: string } | null;
   workspace: {
     id: string;
     name: string;
-    plan: 'trial' | 'paid';
+    plan: PlanID;
     status: string;
     platform: boolean;
     sending_paused: boolean;
@@ -30,9 +32,112 @@ export interface Me {
     sent_today: number;
     sent_this_month: number;
     monthly_limit: number;
+    workspace_sent_this_month: number;
+    plan_monthly_limit: number;
+  };
+  billing: {
+    billing_cycle: 'monthly' | 'yearly';
+    billing_currency: 'USD' | 'INR';
+    billing_country: string;
+    subscription_status: string;
+    trial_ends_at: string | null;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+    dedicated_ip: boolean;
+    max_contacts: number;
+    max_domains: number;
+    max_webhooks: number;
+    retention_days: number;
+    overage_allowed: boolean;
   };
   rate_limits: { api_per_second: number; api_burst: number; send_per_second: number };
   warmup: { active: boolean; day: number; cap: number; used_today: number; ends_at: string | null };
+}
+
+export interface PlanSpec {
+  id: PlanID;
+  name: string;
+  paid: boolean;
+  self_serve: boolean;
+  monthly_emails: number;
+  daily_limit: number;
+  max_contacts: number;
+  max_domains: number;
+  max_webhooks: number;
+  retention_days: number;
+  overage_allowed: boolean;
+  overage_usd_per_1k_cents: number;
+  overage_inr_per_1k_paise: number;
+  dedicated_ip_eligible: boolean;
+  dedicated_ip_included: boolean;
+  monthly_usd_cents: number;
+  yearly_usd_cents: number;
+  monthly_inr_base_paise: number;
+  yearly_inr_base_paise: number;
+  dedicated_ip_usd_cents: number;
+  dedicated_ip_inr_base_paise: number;
+}
+
+export interface BillingInvoice {
+  id: string;
+  kind: 'subscription' | 'overage' | 'dedicated_ip';
+  plan: string;
+  currency: 'USD' | 'INR';
+  base_amount_minor: number;
+  gst_amount_minor: number;
+  total_amount_minor: number;
+  extra_emails: number;
+  period_key: string | null;
+  period_start: string | null;
+  period_end: string | null;
+  razorpay_payment_id: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface BillingState {
+  plan: PlanID;
+  plan_spec: PlanSpec;
+  billing_cycle: 'monthly' | 'yearly';
+  billing_currency: 'USD' | 'INR';
+  billing_country: string;
+  gstin: string;
+  gst_rate: number;
+  subscription_status: string;
+  has_subscription: boolean;
+  has_dedicated_ip_sub: boolean;
+  trial_ends_at: string | null;
+  current_period_start: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  dedicated_ip: boolean;
+  usage: {
+    sent_this_month: number;
+    monthly_limit: number;
+    daily_limit: number;
+    contacts: number;
+    max_contacts: number;
+    domains: number;
+    max_domains: number;
+    webhooks: number;
+    max_webhooks: number;
+    retention_days: number;
+    extra_emails: number;
+    overage_units: number;
+    overage_base_minor: number;
+    overage_gst_minor: number;
+    overage_total_minor: number;
+  };
+  razorpay: {
+    enabled: boolean;
+    inr_ready: boolean;
+    usd_ready: boolean;
+    dedicated_ip_inr: boolean;
+    dedicated_ip_usd: boolean;
+  };
+  plans: PlanSpec[];
+  invoices: BillingInvoice[];
+  detected_country?: string;
 }
 
 export interface Audience {

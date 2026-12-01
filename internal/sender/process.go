@@ -89,6 +89,10 @@ func (w *Worker) process(ctx context.Context, limiter *rate.Limiter, rec Recipie
 		w.pause(writeCtx, rec, err.Error())
 		return false
 	}
+	if errors.Is(err, workspaces.ErrPlanMonthlyLimitReached) {
+		w.pause(writeCtx, rec, workspaces.ErrMonthlyLimitReached.Error())
+		return false
+	}
 	if err != nil {
 		slog.Error("reserve quota failed", "workspace_id", rec.WorkspaceID, "err", err)
 		return false

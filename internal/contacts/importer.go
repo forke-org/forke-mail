@@ -9,9 +9,13 @@ import (
 	"context"
 	"errors"
 
+	"forkemail/internal/plans"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var ErrContactLimitReached = errors.New("contact_limit_reached")
 
 type ImportResult struct {
 	Added   int `json:"added"`
@@ -41,6 +45,25 @@ func Import(ctx context.Context, pool *pgxpool.Pool, workspaceID string, parsed 
 				return []any{r.Email, r.FirstName, r.LastName}, nil
 			})); err != nil {
 			return err
+		}
+		var plan string
+		if err := tx.QueryRow(ctx, `SELECT plan FROM workspaces WHERE id = $1 FOR UPDATE`, workspaceID).Scan(&plan); err != nil {
+			return err
+		}
+		if maxContacts := plans.For(plan).MaxContacts; maxContacts > 0 {
+			var existingCount, newCount int
+			if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM contacts WHERE workspace_id = $1`, workspaceID).Scan(&existingCount); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, `
+				SELECT COUNT(*) FROM import_rows i
+				WHERE NOT EXISTS (SELECT 1 FROM suppressions s WHERE s.workspace_id = $1 AND lower(s.email) = i.email)
+					AND NOT EXISTS (SELECT 1 FROM contacts c WHERE c.workspace_id = $1 AND lower(c.email) = i.email)`, workspaceID).Scan(&newCount); err != nil {
+				return err
+			}
+			if existingCount+newCount > maxContacts {
+				return ErrContactLimitReached
+			}
 		}
 		rows, err := tx.Query(ctx, `
 			INSERT INTO contacts (workspace_id, email, first_name, last_name)

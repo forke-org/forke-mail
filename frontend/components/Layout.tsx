@@ -42,17 +42,18 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 
 function Usage() {
   const me = useMe();
-  const { trial, showUpgrade } = useSession();
-  const used = trial ? me.quota.trial_used : me.quota.sent_this_month;
-  const limit = trial ? me.quota.trial_limit : me.quota.monthly_limit;
+  const { trial, proTrial, freePlan, showUpgrade } = useSession();
+  const used = trial ? me.quota.trial_used : me.quota.workspace_sent_this_month;
+  const limit = trial ? me.quota.trial_limit : me.quota.plan_monthly_limit;
+  const showCta = trial || proTrial || freePlan;
   return (
     <div className="px-1">
       <div className="mb-2 flex items-center justify-between text-xs">
-        <span className="font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase">{trial ? 'Trial sends' : 'This month'}</span>
+        <span className="font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase">{trial ? 'Trial sends' : proTrial ? 'Pro trial' : 'This month'}</span>
         <span className="text-muted tabular-nums">{trial ? `${number(used)} / ${number(limit)}` : `${compact(used)}${limit > 0 ? ` / ${compact(limit)}` : ''}`}</span>
       </div>
-      {limit > 0 ? <Meter value={used} max={limit} /> : <div className="text-[11px] text-muted">No monthly cap</div>}
-      {trial ? <Button size="xs" variant="primary" className="mt-3 w-full" onClick={() => showUpgrade()}>Upgrade plan</Button> : null}
+      {limit > 0 ? <Meter value={Math.min(used, limit)} max={limit} /> : <div className="text-[11px] text-muted">No monthly cap</div>}
+      {showCta ? <Button size="xs" variant="primary" className="mt-3 w-full" onClick={() => showUpgrade()}>Upgrade plan</Button> : null}
     </div>
   );
 }
@@ -200,7 +201,7 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
 
 export default function Layout({ children }: { children: ReactNode }) {
   const me = useMe();
-  const { exhausted, showUpgrade } = useSession();
+  const { exhausted, freePlan, showUpgrade } = useSession();
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState(false);
@@ -260,7 +261,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               </Callout>
             ) : null}
             {exhausted ? (
-              <Callout tone="warn" title="Trial limit used up" action={<Button size="sm" onClick={() => showUpgrade()}>Upgrade</Button>}>
+              <Callout tone="warn" title={freePlan ? 'Monthly allowance reached' : 'Trial limit used up'} action={<Button size="sm" onClick={() => showUpgrade()}>Upgrade</Button>}>
                 Emails can&apos;t be sent until you upgrade.
               </Callout>
             ) : null}

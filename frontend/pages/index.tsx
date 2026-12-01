@@ -39,7 +39,7 @@ const breakdown: [string, string, string][] = [
 export default function Overview() {
   const router = useRouter();
   const me = useMe();
-  const { trial, superAdmin } = useSession();
+  const { trial, proTrial, superAdmin } = useSession();
   const [state] = useLoad(() => Promise.all([
     api<Dashboard>('GET', '/api/dashboard'),
     superAdmin ? api<{ keys: ApiKey[] }>('GET', '/api/keys') : Promise.resolve(null),
@@ -75,14 +75,16 @@ export default function Overview() {
   const events = d?.events_last_7_days || {};
   const delivered = events.delivered || 0;
   const maxEvent = Math.max(1, ...breakdown.map(([k]) => events[k] || 0));
-  const { sent_this_month: month, monthly_limit: monthLimit } = me.quota;
+  const { sent_this_month: month, monthly_limit: monthLimit, workspace_sent_this_month: wsMonth, plan_monthly_limit: planLimit } = me.quota;
   const first = me.user ? me.user.name.split(' ')[0] : me.workspace.name;
+  const cap = planLimit > 0 ? planLimit : monthLimit;
+  const sentMonth = planLimit > 0 ? wsMonth : month;
 
   return (
     <>
       <PageHeader
         title={`Welcome back, ${first}`}
-        description={`${me.workspace.name} · ${trial ? 'Trial' : 'Paid'} workspace`}
+        description={`${me.workspace.name} · ${trial ? 'Trial' : proTrial ? 'Pro (14-day trial)' : me.workspace.plan.charAt(0).toUpperCase() + me.workspace.plan.slice(1)} workspace`}
         meta={d ? <Badge value={sendingModes[d.sending_mode].label} tone={sendingModes[d.sending_mode].tone} /> : null}
         actions={(
           <>
@@ -109,7 +111,7 @@ export default function Overview() {
         <Stat icon={Megaphone} tone="green" label="Delivery rate" value={d ? percent(delivered, d.sent_last_7_days) : <Skeleton className="h-8 w-16" />} hint="Last 7 days" />
         {trial
           ? <Stat icon={Gauge} tone="amber" label="Trial sends left" value={number(Math.max(0, me.quota.trial_limit - me.quota.trial_used))} hint={`of ${number(me.quota.trial_limit)}`} />
-          : <Stat icon={Gauge} tone="amber" label="Sent this month" value={number(month)} hint={monthLimit > 0 ? `of ${number(monthLimit)} cap` : 'No monthly cap'}>{monthLimit > 0 ? <Meter value={month} max={monthLimit} className="mt-2" /> : null}</Stat>}
+          : <Stat icon={Gauge} tone="amber" label="Sent this month" value={number(sentMonth)} hint={cap > 0 ? `of ${number(cap)} allowance` : 'No monthly cap'}>{cap > 0 ? <Meter value={Math.min(sentMonth, cap)} max={cap} className="mt-2" /> : null}</Stat>}
       </div>
       <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Card title="Engagement" description="Events recorded in the last 7 days">

@@ -13,24 +13,31 @@ import { Modal } from './Modal';
 import { Button, ButtonLink, Meter } from './ui';
 
 export default function UpgradeModal() {
-  const { upgrade, hideUpgrade, me } = useSession();
+  const { upgrade, hideUpgrade, me, trial, freePlan } = useSession();
   if (!upgrade || !me) return null;
-  const { trial_used: used, trial_limit: limit } = me.quota;
-  const needed = upgrade.required ? ` This email needs ${upgrade.required} sends and you have ${upgrade.remaining} left.` : '';
+  const used = trial ? me.quota.trial_used : me.quota.workspace_sent_this_month;
+  const limit = trial ? me.quota.trial_limit : me.quota.plan_monthly_limit;
+  const needed = upgrade.required ? ` This action needs ${upgrade.required} and you have ${upgrade.remaining ?? 0} left.` : '';
   return (
     <Modal
-      title="You've reached your trial limit"
+      title={freePlan ? 'You reached your Free plan limit' : "You've reached your plan limit"}
       onClose={hideUpgrade}
       footer={(
         <>
           <Button onClick={hideUpgrade}>Not now</Button>
-          <ButtonLink variant="primary" href="/settings/" onClick={hideUpgrade}>View plans</ButtonLink>
+          <ButtonLink variant="primary" href="/settings/?tab=billing" onClick={hideUpgrade}>View plans &amp; upgrade</ButtonLink>
         </>
       )}
     >
-      <p className="text-sm leading-relaxed text-ink-2">Trial workspaces can send {limit} emails in total. You have used {used}.{needed}</p>
-      <Meter value={used} max={limit} className="h-2" />
-      <p className="text-xs text-muted">Upgrade to a paid plan to keep sending with monthly quotas instead of a fixed trial allowance.</p>
+      <p className="text-sm leading-relaxed text-ink-2">
+        {trial
+          ? `Trial workspaces can send ${limit} emails in total. You have used ${used}.${needed}`
+          : freePlan
+            ? `The Free plan includes ${limit.toLocaleString()} emails/month (100/day), 1,000 contacts, 3 domains, and 1 webhook.${needed}`
+            : `Your current plan limit has been reached.${needed}`}
+      </p>
+      {limit > 0 ? <Meter value={Math.min(used, limit)} max={limit} className="h-2" /> : null}
+      <p className="text-xs text-muted">Upgrade to Starter, Pro, or Scale to raise your limits and keep sending without daily caps.</p>
     </Modal>
   );
 }

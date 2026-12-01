@@ -8,9 +8,11 @@ package workspaces
 import (
 	"math"
 	"net/http"
+	"time"
 
 	"forkemail/internal/auth"
 	"forkemail/internal/httpx"
+	"forkemail/internal/plans"
 	"forkemail/internal/ratelimit"
 
 	"github.com/jackc/pgx/v5"
@@ -30,6 +32,7 @@ type meResponse struct {
 	Key        *meKey       `json:"key"`
 	Domains    []string     `json:"domains"`
 	Quota      meQuota      `json:"quota"`
+	Billing    meBilling    `json:"billing"`
 	RateLimits meRateLimits `json:"rate_limits"`
 	Warmup     Warmup       `json:"warmup"`
 }
@@ -56,12 +59,30 @@ type meKey struct {
 }
 
 type meQuota struct {
-	TrialUsed  int   `json:"trial_used"`
-	TrialLimit int   `json:"trial_limit"`
-	DailyLimit int   `json:"daily_limit"`
-	SentToday  int   `json:"sent_today"`
-	SentMonth  int64 `json:"sent_this_month"`
-	MonthLimit int64 `json:"monthly_limit"`
+	TrialUsed          int   `json:"trial_used"`
+	TrialLimit         int   `json:"trial_limit"`
+	DailyLimit         int   `json:"daily_limit"`
+	SentToday          int   `json:"sent_today"`
+	SentMonth          int64 `json:"sent_this_month"`
+	MonthLimit         int64 `json:"monthly_limit"`
+	WorkspaceSentMonth int64 `json:"workspace_sent_this_month"`
+	PlanMonthlyLimit   int   `json:"plan_monthly_limit"`
+}
+
+type meBilling struct {
+	Cycle              string     `json:"billing_cycle"`
+	Currency           string     `json:"billing_currency"`
+	Country            string     `json:"billing_country"`
+	SubscriptionStatus string     `json:"subscription_status"`
+	TrialEndsAt        *time.Time `json:"trial_ends_at"`
+	CurrentPeriodEnd   *time.Time `json:"current_period_end"`
+	CancelAtPeriodEnd  bool       `json:"cancel_at_period_end"`
+	DedicatedIP        bool       `json:"dedicated_ip"`
+	MaxContacts        int        `json:"max_contacts"`
+	MaxDomains         int        `json:"max_domains"`
+	MaxWebhooks        int        `json:"max_webhooks"`
+	RetentionDays      int        `json:"retention_days"`
+	OverageAllowed     bool       `json:"overage_allowed"`
 }
 
 type meRateLimits struct {
@@ -84,12 +105,18 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	}
 	var configuredRate int
 	err := h.Pool.QueryRow(r.Context(), `
-		SELECT w.id, w.name, w.plan, w.status, w.sending_paused, w.pause_reason, w.platform, w.trial_sent_count, w.trial_send_limit, w.daily_limit, w.rate_limit_per_sec,
+		SELECT w.id, w.name, w.plan, w.status, w.sending_paused, w.pause_reason, w.platform,
+			w.trial_sent_count, w.trial_send_limit, w.daily_limit, w.rate_limit_per_sec,
+			w.billing_cycle, w.billing_currency, w.billing_country, w.subscription_status,
+			w.trial_ends_at, w.current_period_end, w.cancel_at_period_end, w.dedicated_ip,
 			COALESCE((SELECT sent_count FROM usage_daily u WHERE u.workspace_id = w.id AND u.date = current_date), 0)
 		FROM workspaces w WHERE w.id = $1`, id.WorkspaceID,
 	).Scan(&resp.Workspace.ID, &resp.Workspace.Name, &resp.Workspace.Plan, &resp.Workspace.Status,
 		&resp.Workspace.SendingPaused, &resp.Workspace.PauseReason, &resp.Workspace.Platform,
-		&resp.Quota.TrialUsed, &resp.Quota.TrialLimit, &resp.Quota.DailyLimit, &configuredRate, &resp.Quota.SentToday)
+		&resp.Quota.TrialUsed, &resp.Quota.TrialLimit, &resp.Quota.DailyLimit, &configuredRate,
+		&resp.Billing.Cycle, &resp.Billing.Currency, &resp.Billing.Country, &resp.Billing.SubscriptionStatus,
+		&resp.Billing.TrialEndsAt, &resp.Billing.CurrentPeriodEnd, &resp.Billing.CancelAtPeriodEnd, &resp.Billing.DedicatedIP,
+		&resp.Quota.SentToday)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
@@ -98,8 +125,26 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, r, err)
 		return
 	}
+	spec := plans.For(resp.Workspace.Plan)
+	if resp.Quota.DailyLimit == 0 && spec.DailyLimit > 0 {
+		resp.Quota.DailyLimit = spec.DailyLimit
+	}
+	resp.Quota.PlanMonthlyLimit = spec.MonthlyEmails
+	resp.Billing.MaxContacts = spec.MaxContacts
+	resp.Billing.MaxDomains = spec.MaxDomains
+	resp.Billing.MaxWebhooks = spec.MaxWebhooks
+	resp.Billing.RetentionDays = spec.RetentionDays
+	resp.Billing.OverageAllowed = spec.OverageAllowed
+	if spec.DedicatedIPIncluded {
+		resp.Billing.DedicatedIP = true
+	}
+
 	resp.Quota.MonthLimit = MonthlyLimit()
 	if resp.Quota.SentMonth, err = MonthlyUsage(r.Context(), h.Pool); err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	if resp.Quota.WorkspaceSentMonth, err = WorkspaceMonthlyUsage(r.Context(), h.Pool, id.WorkspaceID); err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}

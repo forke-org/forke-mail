@@ -46,6 +46,10 @@ func TestScopeTable(t *testing.T) {
 		{SendingAccess, "GET /api/transactional", false},
 		{SendingAccess, "GET /api/transactional/stats", false},
 		{FullAccess, "GET /api/transactional/stats", true},
+		{SuperAdmin, "POST /api/billing/subscribe", true},
+		{Admin, "GET /api/billing", true},
+		{Admin, "POST /api/billing/subscribe", false},
+		{SendingAccess, "GET /api/billing", false},
 	}
 	for _, c := range cases {
 		if got := Allowed(c.scope, c.route); got != c.want {
