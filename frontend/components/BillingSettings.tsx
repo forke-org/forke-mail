@@ -8,6 +8,7 @@
  * commercial license from Forke Inc. is strictly prohibited.
  */
 
+import { planLabel, planTone } from '../lib/plans';
 import clsx from 'clsx';
 import { Check, CreditCard, Globe, Receipt, Server, ShieldCheck } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
@@ -221,7 +222,7 @@ export default function BillingSettings() {
         icon={CreditCard}
         actions={
           <div className="flex items-center gap-2">
-            <Badge value={d.plan} />
+            <Badge tone={planTone(d.plan)}>{planLabel(d.plan, Boolean(d.trial_ends_at) && d.plan === 'pro')}</Badge>
             {d.has_subscription ? <Badge value={d.subscription_status} /> : null}
           </div>
         }
