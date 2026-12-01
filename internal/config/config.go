@@ -65,6 +65,33 @@ type Config struct {
 	PublicBurst         int
 	AuthFailuresPerMin  float64
 	AuthFailureBurst    int
+	Razorpay            Razorpay
+}
+
+type Razorpay struct {
+	KeyID         string
+	KeySecret     string
+	WebhookSecret string
+	Plans         map[string]string
+}
+
+func (r Razorpay) Enabled() bool {
+	return r.KeyID != "" && r.KeySecret != ""
+}
+
+func (r Razorpay) PlanID(plan, cycle, currency string) string {
+	return r.Plans[strings.ToLower(plan)+":"+strings.ToLower(cycle)+":"+strings.ToUpper(currency)]
+}
+
+func (r Razorpay) DedicatedIPPlanID(currency string) string {
+	return r.Plans["dedicated_ip:monthly:"+strings.ToUpper(currency)]
+}
+
+func (r Razorpay) CurrencyReady(currency string) bool {
+	c := strings.ToUpper(currency)
+	return r.PlanID("starter", "monthly", c) != "" &&
+		r.PlanID("pro", "monthly", c) != "" &&
+		r.PlanID("scale", "monthly", c) != ""
 }
 
 func (c Config) Development() bool {
@@ -175,7 +202,36 @@ func Load() (Config, error) {
 		}
 		c.TrustedProxy = p
 	}
+	c.Razorpay = loadRazorpay(&errs)
 	return c, errors.Join(errs...)
+}
+
+func loadRazorpay(errs *[]error) Razorpay {
+	r := Razorpay{
+		KeyID:         strings.TrimSpace(os.Getenv("RAZORPAY_KEY_ID")),
+		KeySecret:     strings.TrimSpace(os.Getenv("RAZORPAY_KEY_SECRET")),
+		WebhookSecret: strings.TrimSpace(os.Getenv("RAZORPAY_WEBHOOK_SECRET")),
+		Plans: map[string]string{
+			"starter:monthly:INR":      strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_STARTER_MONTHLY_INR")),
+			"starter:yearly:INR":       strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_STARTER_YEARLY_INR")),
+			"pro:monthly:INR":          strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_PRO_MONTHLY_INR")),
+			"pro:yearly:INR":           strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_PRO_YEARLY_INR")),
+			"scale:monthly:INR":        strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_SCALE_MONTHLY_INR")),
+			"scale:yearly:INR":         strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_SCALE_YEARLY_INR")),
+			"dedicated_ip:monthly:INR": strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_DEDICATED_IP_INR")),
+			"starter:monthly:USD":      strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_STARTER_MONTHLY_USD")),
+			"starter:yearly:USD":       strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_STARTER_YEARLY_USD")),
+			"pro:monthly:USD":          strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_PRO_MONTHLY_USD")),
+			"pro:yearly:USD":           strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_PRO_YEARLY_USD")),
+			"scale:monthly:USD":        strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_SCALE_MONTHLY_USD")),
+			"scale:yearly:USD":         strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_SCALE_YEARLY_USD")),
+			"dedicated_ip:monthly:USD": strings.TrimSpace(os.Getenv("RAZORPAY_PLAN_DEDICATED_IP_USD")),
+		},
+	}
+	if (r.KeyID != "" && r.KeySecret == "") || (r.KeyID == "" && r.KeySecret != "") {
+		*errs = append(*errs, errors.New("RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must both be set"))
+	}
+	return r
 }
 
 func ValidateBaseURL(raw string, allowHTTP bool) error {

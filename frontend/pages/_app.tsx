@@ -22,7 +22,7 @@ import { SessionProvider, useSession } from '../lib/session';
 import { ToastProvider } from '../lib/toast';
 import '../styles/globals.css';
 
-const publicPaths = ['/login', '/welcome'];
+const publicPaths = ['/login', '/welcome', '/pricing'];
 const fullScreenPaths = ['/setup'];
 
 function returnTo(): string | null {

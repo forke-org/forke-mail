@@ -75,3 +75,48 @@ func TestPaidDailyLimit(t *testing.T) {
 		t.Fatalf("got %v, want daily limit", err)
 	}
 }
+
+func TestFreePlanDailyAndMonthlyLimits(t *testing.T) {
+	pool := dbtest.Pool(t)
+	// Test daily cap (100/day) on Free plan.
+	wsDaily := dbtest.Workspace(t, pool, "free", 0)
+	dbtest.Exec(t, pool, `UPDATE workspaces SET daily_limit = 0 WHERE id = $1`, wsDaily)
+	dbtest.Exec(t, pool, `
+		INSERT INTO usage_daily (workspace_id, date, sent_count)
+		VALUES ($1, current_date, 100)`, wsDaily)
+	if _, err := Reserve(context.Background(), pool, wsDaily); !errors.Is(err, ErrDailyLimitReached) {
+		t.Fatalf("101st daily reserve = %v, want ErrDailyLimitReached", err)
+	}
+
+	// Test monthly cap (3,000/mo) on Free plan.
+	wsMonth := dbtest.Workspace(t, pool, "free", 0)
+	dbtest.Exec(t, pool, `UPDATE workspaces SET daily_limit = 5000 WHERE id = $1`, wsMonth)
+	dbtest.Exec(t, pool, `
+		INSERT INTO usage_daily (workspace_id, date, sent_count)
+		VALUES ($1, current_date, 2999)`, wsMonth)
+	if _, err := Reserve(context.Background(), pool, wsMonth); err != nil {
+		t.Fatalf("3000th reserve failed: %v", err)
+	}
+	if _, err := Reserve(context.Background(), pool, wsMonth); !errors.Is(err, ErrPlanMonthlyLimitReached) {
+		t.Fatalf("3001st reserve = %v, want ErrPlanMonthlyLimitReached", err)
+	}
+}
+
+func TestPaidPlanTracksUsageAndAllowsOverage(t *testing.T) {
+	pool := dbtest.Pool(t)
+	ws := dbtest.Workspace(t, pool, "starter", 0)
+	dbtest.Exec(t, pool, `UPDATE workspaces SET daily_limit = 0 WHERE id = $1`, ws)
+	dbtest.Exec(t, pool, `
+		INSERT INTO usage_daily (workspace_id, date, sent_count)
+		VALUES ($1, current_date, 20000)`, ws)
+	if _, err := Reserve(context.Background(), pool, ws); err != nil {
+		t.Fatalf("starter overage reserve failed: %v", err)
+	}
+	used, err := WorkspaceMonthlyUsage(context.Background(), pool, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if used != 20001 {
+		t.Fatalf("monthly usage = %d, want 20001", used)
+	}
+}

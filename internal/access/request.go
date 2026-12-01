@@ -29,6 +29,7 @@ type WorkspaceDefaults struct {
 	SendLimit  int
 	DailyLimit int
 	RatePerSec int
+	ProTrial   bool
 }
 
 func newToken() (string, string) {

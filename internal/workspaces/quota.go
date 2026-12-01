@@ -10,12 +10,15 @@ import (
 	"errors"
 	"time"
 
+	"forkemail/internal/plans"
+
 	"github.com/jackc/pgx/v5"
 )
 
 var (
-	ErrTrialQuotaExhausted = errors.New("trial_quota_exhausted")
-	ErrDailyLimitReached   = errors.New("daily_limit_reached")
+	ErrTrialQuotaExhausted     = errors.New("trial_quota_exhausted")
+	ErrDailyLimitReached       = errors.New("daily_limit_reached")
+	ErrPlanMonthlyLimitReached = errors.New("plan_monthly_limit_reached")
 )
 
 type beginner interface {
@@ -39,7 +42,7 @@ func Reserve(ctx context.Context, pool beginner, workspaceID string) (Reservatio
 		err := tx.QueryRow(ctx, `
 			UPDATE workspaces
 			SET trial_sent_count = trial_sent_count + CASE WHEN plan = 'trial' THEN 1 ELSE 0 END
-			WHERE id = $1 AND (plan = 'paid' OR trial_sent_count < trial_send_limit)
+			WHERE id = $1 AND (plan <> 'trial' OR trial_sent_count < trial_send_limit)
 			RETURNING plan, daily_limit`, workspaceID).Scan(&plan, &dailyLimit)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrTrialQuotaExhausted
@@ -47,13 +50,30 @@ func Reserve(ctx context.Context, pool beginner, workspaceID string) (Reservatio
 		if err != nil {
 			return err
 		}
-		res.Trial = plan == "trial"
+		res.Trial = plan == plans.PlanTrial
+		spec := plans.For(plan)
+		if !res.Trial && !spec.OverageAllowed && spec.MonthlyEmails > 0 {
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('forke-mail-ws-month:' || $1))`, workspaceID); err != nil {
+				return err
+			}
+			used, err := WorkspaceMonthlyUsage(ctx, tx, workspaceID)
+			if err != nil {
+				return err
+			}
+			if used >= int64(spec.MonthlyEmails) {
+				return ErrPlanMonthlyLimitReached
+			}
+		}
+		effectiveDaily := dailyLimit
+		if !res.Trial && effectiveDaily == 0 && spec.DailyLimit > 0 {
+			effectiveDaily = spec.DailyLimit
+		}
 		err = tx.QueryRow(ctx, `
 			INSERT INTO usage_daily (workspace_id, date, sent_count)
-			SELECT $1, current_date, 1 WHERE $2 OR $3 > 0
+			VALUES ($1, current_date, 1)
 			ON CONFLICT (workspace_id, date) DO UPDATE SET sent_count = usage_daily.sent_count + 1
-			WHERE $2 OR usage_daily.sent_count < $3
-			RETURNING date`, workspaceID, res.Trial, dailyLimit).Scan(&res.Day)
+			WHERE $2 OR $3 = 0 OR usage_daily.sent_count < $3
+			RETURNING date`, workspaceID, res.Trial, effectiveDaily).Scan(&res.Day)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrDailyLimitReached
 		}
@@ -79,7 +99,7 @@ func Release(ctx context.Context, pool beginner, res Reservation) error {
 }
 
 func SendRate(plan string, configured int, globalRate, trialRate float64) float64 {
-	if plan == "trial" {
+	if plan == plans.PlanTrial {
 		return min(trialRate, globalRate*0.7)
 	}
 	return min(float64(configured), globalRate*0.7)

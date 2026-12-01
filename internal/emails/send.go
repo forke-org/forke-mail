@@ -12,6 +12,7 @@ import (
 
 	"forkemail/internal/auth"
 	"forkemail/internal/httpx"
+	"forkemail/internal/plans"
 	"forkemail/internal/workspaces"
 
 	"github.com/jackc/pgx/v5"
@@ -24,6 +25,15 @@ type quotaError struct {
 
 func (e *quotaError) Error() string {
 	return fmt.Sprintf("trial quota exceeded: %d remaining, %d required", e.remaining, e.required)
+}
+
+type planMonthlyError struct {
+	remaining int64
+	required  int64
+}
+
+func (e *planMonthlyError) Error() string {
+	return fmt.Sprintf("plan monthly limit exceeded: %d remaining, %d required", e.remaining, e.required)
 }
 
 type warmupError struct {
@@ -124,8 +134,18 @@ func Launch(ctx context.Context, tx pgx.Tx, ws, id string) (int64, error) {
 	if held {
 		return 0, errPlatformHold
 	}
-	if plan == "trial" && n > int64(remaining) {
+	if plan == plans.PlanTrial && n > int64(remaining) {
 		return 0, &quotaError{remaining: remaining, required: n}
+	}
+	spec := plans.For(plan)
+	if plan != plans.PlanTrial && !spec.OverageAllowed && spec.MonthlyEmails > 0 {
+		used, err := workspaces.WorkspaceMonthlyUsage(ctx, tx, ws)
+		if err != nil {
+			return 0, err
+		}
+		if rem := max(int64(spec.MonthlyEmails)-used, 0); n > rem {
+			return 0, &planMonthlyError{remaining: rem, required: n}
+		}
 	}
 	warmup, err := workspaces.LoadWarmup(ctx, tx, ws)
 	if err != nil {

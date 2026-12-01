@@ -19,6 +19,8 @@ interface Session {
   status: 'loading' | 'signedIn' | 'signedOut';
   me: Me | null;
   trial: boolean;
+  proTrial: boolean;
+  freePlan: boolean;
   exhausted: boolean;
   superAdmin: boolean;
   canManage: boolean;
@@ -73,11 +75,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Session>(() => {
     const me = state.me;
     const trial = me ? me.workspace.plan === 'trial' : false;
-    const exhausted = Boolean(me && trial && me.quota.trial_used >= me.quota.trial_limit);
+    const freePlan = me ? me.workspace.plan === 'free' : false;
+    const proTrial = Boolean(me && me.workspace.plan === 'pro' && me.billing?.trial_ends_at);
+    const exhausted = Boolean(
+      me && (
+        (trial && me.quota.trial_used >= me.quota.trial_limit) ||
+        (freePlan && me.quota.plan_monthly_limit > 0 && me.quota.workspace_sent_this_month >= me.quota.plan_monthly_limit)
+      )
+    );
     const superAdmin = me?.user?.role === 'super_admin';
     const canManage = superAdmin || me?.key?.scope === 'full_access';
     return {
-      ...state, trial, exhausted, superAdmin, canManage, login, logout, refreshMe,
+      ...state, trial, proTrial, freePlan, exhausted, superAdmin, canManage, login, logout, refreshMe,
       upgrade, showUpgrade: (reason) => setUpgrade(reason || {}), hideUpgrade: () => setUpgrade(null),
     };
   }, [state, login, logout, refreshMe, upgrade]);

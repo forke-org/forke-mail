@@ -14,6 +14,7 @@ import (
 
 	"forkemail/internal/accounts"
 	"forkemail/internal/httpx"
+	"forkemail/internal/plans"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -230,7 +231,7 @@ func (p *Platform) SetLimits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
-	case body.Plan != "trial" && body.Plan != "paid":
+	case !plans.Valid(body.Plan):
 		httpx.Error(w, http.StatusUnprocessableEntity, "invalid_plan")
 		return
 	case body.DailyLimit < 0 || body.DailyLimit > 10_000_000:

@@ -9,6 +9,7 @@
  */
 
 import { ArrowLeft, ArrowRight, MailCheck } from 'lucide-react';
+import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import AuthFrame from '../components/AuthFrame';
 import { Button, Field, FormError, Input } from '../components/ui';
@@ -101,6 +102,13 @@ export default function Login() {
       </form>
       <div className="mt-6 flex items-center gap-3 text-xs text-faint"><span className="h-px flex-1 bg-line" />No account yet?<span className="h-px flex-1 bg-line" /></div>
       <Button className="mt-4 h-10 w-full" onClick={() => setRequesting(true)}>Need early access</Button>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted">
+        <Link href="/pricing/" className="hover:text-ink">Pricing</Link>
+        <a href="https://www.forke.space/terms" target="_blank" rel="noreferrer" className="hover:text-ink">Terms</a>
+        <a href="https://www.forke.space/privacy" target="_blank" rel="noreferrer" className="hover:text-ink">Privacy</a>
+        <a href="https://www.forke.space/refund" target="_blank" rel="noreferrer" className="hover:text-ink">Refunds</a>
+        <a href="mailto:support@forke.space" className="hover:text-ink">support@forke.space</a>
+      </div>
     </AuthFrame>
   );
 }

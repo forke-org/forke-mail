@@ -17,6 +17,7 @@ import (
 	"forkemail/internal/auth"
 	"forkemail/internal/db"
 	"forkemail/internal/httpx"
+	"forkemail/internal/plans"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -24,8 +25,9 @@ import (
 )
 
 var (
-	errNotFound = errors.New("not_found")
-	errProvider = errors.New("ses_request_failed")
+	errNotFound    = errors.New("not_found")
+	errProvider    = errors.New("ses_request_failed")
+	errDomainLimit = errors.New("domain_limit_reached")
 )
 
 func providerError(err error) error {
@@ -96,6 +98,19 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	var d Domain
 	err := pgx.BeginFunc(r.Context(), h.Pool, func(tx pgx.Tx) error {
+		var plan string
+		if err := tx.QueryRow(r.Context(), `SELECT plan FROM workspaces WHERE id = $1 FOR UPDATE`, ws).Scan(&plan); err != nil {
+			return err
+		}
+		if maxDomains := plans.For(plan).MaxDomains; maxDomains > 0 {
+			var count int
+			if err := tx.QueryRow(r.Context(), `SELECT COUNT(*) FROM domains WHERE workspace_id = $1`, ws).Scan(&count); err != nil {
+				return err
+			}
+			if count >= maxDomains {
+				return errDomainLimit
+			}
+		}
 		var id string
 		if err := tx.QueryRow(r.Context(), `
 			INSERT INTO domains (workspace_id, name, kind) VALUES ($1, $2, $3) RETURNING id`, ws, name, body.Kind).Scan(&id); err != nil {
@@ -174,6 +189,8 @@ func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 		return false
 	case errors.Is(err, errNotFound):
 		httpx.Error(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, errDomainLimit):
+		httpx.Error(w, http.StatusPaymentRequired, "domain_limit_reached")
 	case errors.Is(err, errProvider):
 		slog.Error("ses identity request failed", "path", httpx.RoutePath(r), "err", err)
 		httpx.Error(w, http.StatusBadGateway, "ses_request_failed")

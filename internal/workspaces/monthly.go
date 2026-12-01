@@ -33,6 +33,14 @@ func MonthlyUsage(ctx context.Context, q db.Querier) (int64, error) {
 	return used, err
 }
 
+func WorkspaceMonthlyUsage(ctx context.Context, q db.Querier, workspaceID string) (int64, error) {
+	var used int64
+	err := q.QueryRow(ctx, `
+		SELECT COALESCE(sum(sent_count), 0) FROM usage_daily
+		WHERE workspace_id = $1 AND date >= date_trunc('month', current_date)::date`, workspaceID).Scan(&used)
+	return used, err
+}
+
 func checkMonthly(ctx context.Context, q db.Querier) error {
 	limit := monthlyLimit.Load()
 	if limit <= 0 {

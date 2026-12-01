@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"forkemail/internal/alerts"
 	"forkemail/internal/auth"
+	"forkemail/internal/billing"
 	"forkemail/internal/guard"
 	"forkemail/internal/oauth"
 	"forkemail/internal/smtpserver"
@@ -95,7 +96,11 @@ func run() error {
 		WarnBounceRate: cfg.WarnBounceRate, WarnComplaintRate: cfg.WarnComplaintRate,
 	}}
 	svc := services{identities: domains.Local{}, feedback: processor, sendingMode: func() string { return "log" }, admins: admins}
+	if cfg.Razorpay.Enabled() {
+		svc.billingClient = billing.NewRazorpayClient(cfg.Razorpay.KeyID, cfg.Razorpay.KeySecret)
+	}
 	var tasks []func(context.Context)
+	tasks = append(tasks, billing.Runner{Pool: pool, Client: svc.billingClient}.Run)
 	developer, err := newDeveloperServices(pool)
 	if err != nil {
 		return err

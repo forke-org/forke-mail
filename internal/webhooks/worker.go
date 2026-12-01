@@ -167,7 +167,19 @@ func (d *Dispatcher) maintain(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, `UPDATE webhook_deliveries SET status='failed',finished_at=now(),last_error='expired' WHERE status='pending' AND (attempts>=8 OR created_at<now()-interval '24 hours')`); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM webhook_deliveries WHERE id IN (SELECT id FROM webhook_deliveries WHERE status IN ('delivered','failed','cancelled') AND finished_at<now()-interval '7 days' LIMIT 1000)`)
+		_, err := tx.Exec(ctx, `
+			DELETE FROM webhook_deliveries
+			WHERE id IN (
+				SELECT d.id FROM webhook_deliveries d
+				JOIN workspaces w ON w.id = d.workspace_id
+				WHERE d.status IN ('delivered','failed','cancelled')
+					AND d.finished_at < now() - make_interval(days => CASE
+						WHEN w.plan IN ('pro') THEN 60
+						WHEN w.plan IN ('scale', 'enterprise', 'paid') THEN 90
+						ELSE 30
+					END)
+				LIMIT 1000
+			)`)
 		return err
 	})
 	if err == nil {

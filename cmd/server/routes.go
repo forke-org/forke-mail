@@ -9,7 +9,9 @@ import (
 	"forkemail/internal/access"
 	"forkemail/internal/alerts"
 	"forkemail/internal/analytics"
+	"forkemail/internal/billing"
 	"forkemail/internal/deliveries"
+	"forkemail/internal/plans"
 	"forkemail/internal/segments"
 	"forkemail/internal/spamcheck"
 	"forkemail/internal/team"
@@ -56,20 +58,21 @@ type limiters struct {
 }
 
 type services struct {
-	dispatcher  *transactional.Dispatcher
-	developer   *developerServices
-	identities  domains.Identities
-	feedback    *feedback.Processor
-	verifier    *sns.Verifier
-	sendingMode func() string
-	sendRate    func() float64
-	admins      *forke.Directory
+	dispatcher    *transactional.Dispatcher
+	developer     *developerServices
+	identities    domains.Identities
+	feedback      *feedback.Processor
+	verifier      *sns.Verifier
+	sendingMode   func() string
+	sendRate      func() float64
+	admins        *forke.Directory
+	billingClient billing.Client
 }
 
 func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services) http.Handler {
 	ip := ratelimit.IPResolver{TrustedProxy: cfg.TrustedProxy}
 	apiRule := func(plan string) ratelimit.Rule {
-		if plan == "paid" {
+		if plan != plans.PlanTrial {
 			return ratelimit.Rule{PerSecond: cfg.PaidRatePerSec, Burst: cfg.PaidBurst}
 		}
 		return ratelimit.Rule{PerSecond: cfg.TrialRatePerSec, Burst: cfg.TrialBurst}
@@ -111,6 +114,7 @@ func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services
 	trackH := &tracking.Handler{Pool: pool, Tracker: tracking.NewTracker([]byte(cfg.UnsubscribeSecret), cfg.PublicBaseURL)}
 	compatH := &compatapi.Handler{Pool: pool, Transactional: transactionalH, Emails: emailH, Tags: contactH.CreateTag}
 	unsubH := &unsub.Handler{Pool: pool, Signer: unsub.Signer{Secret: []byte(cfg.UnsubscribeSecret)}}
+	billingH := &billing.Handler{Pool: pool, Cfg: cfg.Razorpay, Client: svc.billingClient}
 
 	r := chi.NewRouter()
 	r.Use(httpx.Logger, httpx.Recover, httpx.SecurityHeaders, httpx.LimitBody)
@@ -198,6 +202,13 @@ func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services
 		api.Get("/api/workflows/{id}/runs", workflowsH.Runs)
 		api.Get("/api/team", teamH.List)
 		api.Post("/api/team/invites", teamH.InviteMember)
+
+		api.Get("/api/billing", billingH.Get)
+		api.Put("/api/billing/tax", billingH.UpdateTax)
+		api.Post("/api/billing/subscribe", billingH.Subscribe)
+		api.Post("/api/billing/verify", billingH.Verify)
+		api.Post("/api/billing/cancel", billingH.Cancel)
+		api.Post("/api/billing/dedicated-ip", billingH.DedicatedIP)
 		api.Delete("/api/team/invites/{id}", teamH.RevokeInvite)
 		api.Delete("/api/team/members/{id}", teamH.RemoveMember)
 		api.Put("/api/settings/alerts", alertsH.Put)
@@ -266,11 +277,29 @@ func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services
 	if svc.verifier != nil {
 		r.Method(http.MethodPost, "/webhooks/ses", &feedback.Webhook{Verifier: svc.verifier, Processor: svc.feedback})
 	}
+	if cfg.Razorpay.WebhookSecret != "" {
+		r.Method(http.MethodPost, "/webhooks/razorpay", &billing.Webhook{Pool: pool, WebhookSecret: cfg.Razorpay.WebhookSecret})
+	}
 
 	r.Group(func(public chi.Router) {
 		public.Use(publicLimit)
+		public.Get("/api/public/pricing", func(w http.ResponseWriter, r *http.Request) {
+			country := billing.DetectCountry(r)
+			defCurrency := plans.CurrencyUSD
+			if country == "IN" {
+				defCurrency = plans.CurrencyINR
+			}
+			httpx.JSON(w, http.StatusOK, map[string]any{
+				"plans":            plans.Catalog(),
+				"gst_rate":         plans.IndiaGSTRate,
+				"inr_ready":        cfg.Razorpay.CurrencyReady(plans.CurrencyINR),
+				"usd_ready":        cfg.Razorpay.CurrencyReady(plans.CurrencyUSD),
+				"detected_country": country,
+				"default_currency": defCurrency,
+			})
+		})
 		public.Post("/api/auth/login", account.Login)
-		accessH := &access.Public{Pool: pool, SecureCookies: secureCookies, ReservedName: cfg.ForkeWorkspace, Workspace: access.WorkspaceDefaults{SendLimit: cfg.BetaSendLimit, DailyLimit: cfg.BetaDailyLimit, RatePerSec: 5}}
+		accessH := &access.Public{Pool: pool, SecureCookies: secureCookies, ReservedName: cfg.ForkeWorkspace, Workspace: access.WorkspaceDefaults{SendLimit: cfg.BetaSendLimit, DailyLimit: cfg.BetaDailyLimit, RatePerSec: 5, ProTrial: cfg.Razorpay.Enabled()}}
 		public.Post("/api/access/request", accessH.Request)
 		public.Get("/api/access/invite", accessH.Invite)
 		public.Post("/api/access/invite", accessH.Accept)
