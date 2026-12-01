@@ -44,3 +44,12 @@ func TestOverageCharge(t *testing.T) {
 		t.Fatalf("free plan should not allow overage")
 	}
 }
+
+func TestMonthlyCeiling(t *testing.T) {
+	cases := map[string]int{PlanFree: 3000, PlanStarter: 40000, PlanPro: 120000, PlanScale: 400000}
+	for plan, want := range cases {
+		if got := For(plan).MonthlyCeiling(); got != want {
+			t.Errorf("%s ceiling = %d, want %d", plan, got, want)
+		}
+	}
+}

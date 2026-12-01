@@ -52,7 +52,7 @@ func Reserve(ctx context.Context, pool beginner, workspaceID string) (Reservatio
 		}
 		res.Trial = plan == plans.PlanTrial
 		spec := plans.For(plan)
-		if !res.Trial && !spec.OverageAllowed && spec.MonthlyEmails > 0 {
+		if !res.Trial && spec.MonthlyCeiling() > 0 {
 			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('forke-mail-ws-month:' || $1))`, workspaceID); err != nil {
 				return err
 			}
@@ -60,7 +60,7 @@ func Reserve(ctx context.Context, pool beginner, workspaceID string) (Reservatio
 			if err != nil {
 				return err
 			}
-			if used >= int64(spec.MonthlyEmails) {
+			if used >= int64(spec.MonthlyCeiling()) {
 				return ErrPlanMonthlyLimitReached
 			}
 		}

@@ -214,6 +214,18 @@ func IsPaid(plan string) bool {
 }
 
 // Price computes base, GST, and total minor units (cents or paise) for a plan, cycle, and currency.
+const MaxOverageMultiple = 2
+
+func (s Spec) MonthlyCeiling() int {
+	if s.MonthlyEmails <= 0 {
+		return 0
+	}
+	if s.OverageAllowed {
+		return s.MonthlyEmails * MaxOverageMultiple
+	}
+	return s.MonthlyEmails
+}
+
 func Price(plan, cycle, currency string) (base, gst, total int) {
 	s := For(plan)
 	if !s.SelfServe || !s.Paid {

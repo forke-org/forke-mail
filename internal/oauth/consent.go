@@ -32,6 +32,7 @@ type project struct{ ID, Name string }
 
 type consentView struct {
 	Client   string
+	ReturnTo string
 	Email    string
 	Projects []project
 	Params   map[string]string
@@ -108,7 +109,7 @@ func (s *Server) Authorize(w http.ResponseWriter, r *http.Request) {
 		}
 		httpx.AllowFormTarget(w, source)
 	}
-	s.render(w, http.StatusOK, consentView{Client: c.Name, Email: email, Projects: projects, Params: params})
+	s.render(w, http.StatusOK, consentView{Client: c.Name, ReturnTo: returnDestination(req.RedirectURI), Email: email, Projects: projects, Params: params})
 }
 
 func (s *Server) Decide(w http.ResponseWriter, r *http.Request) {
@@ -186,4 +187,19 @@ func (s *Server) render(w http.ResponseWriter, status int, v consentView) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = consentPage.Execute(w, v)
+}
+
+func returnDestination(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "an unknown address"
+	}
+	switch {
+	case u.Scheme == "http" && loopback(u.Hostname()):
+		return "an app on this computer"
+	case u.Scheme == "https":
+		return u.Hostname()
+	default:
+		return "the " + u.Scheme + " app on this device"
+	}
 }
