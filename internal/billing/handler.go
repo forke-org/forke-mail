@@ -406,9 +406,15 @@ func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadGateway, "razorpay_request_failed")
 		return
 	}
-	if _, err := h.Pool.Exec(r.Context(), `UPDATE workspaces SET cancel_at_period_end = true WHERE id = $1`, id.WorkspaceID); err != nil {
+	var periodEnd *time.Time
+	if err := h.Pool.QueryRow(r.Context(), `UPDATE workspaces SET cancel_at_period_end = true WHERE id = $1 RETURNING current_period_end`, id.WorkspaceID).Scan(&periodEnd); err != nil {
 		httpx.Internal(w, r, err)
 		return
+	}
+	if err := Enqueue(r.Context(), h.Pool, id.WorkspaceID, NoticeCancellationScheduled, "cancel:"+*subID, map[string]string{
+		"plan_name": plans.For(plan).Name, "period_end": FormatDate(periodEnd),
+	}); err != nil {
+		slog.Warn("queue cancellation email", "workspace_id", id.WorkspaceID, "err", err)
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "cancel_at_period_end": true})
 }
@@ -564,6 +570,11 @@ func applySubscription(ctx context.Context, tx pgx.Tx, sub Subscription, payment
 			if err := insertInvoice(ctx, tx, ws, "dedicated_ip", sub.Notes["plan"], currency, base, gst, total, 0, "", periodStart, periodEnd, paymentID, "paid"); err != nil {
 				return "", err
 			}
+			if err := Enqueue(ctx, tx, ws, NoticeDedicatedIPActive, "ip:"+sub.ID+":"+paymentID, map[string]string{
+				"amount": amountLabel(currency, total, gst), "next_renewal": FormatDate(periodEnd), "payment_id": paymentID,
+			}); err != nil {
+				return "", err
+			}
 		}
 		return "", nil
 	}
@@ -612,6 +623,21 @@ func applySubscription(ctx context.Context, tx pgx.Tx, sub Subscription, payment
 	if recordInvoice {
 		base, gst, total := plans.Price(plan, cycle, currency)
 		if err := insertInvoice(ctx, tx, ws, "subscription", plan, currency, base, gst, total, 0, "", periodStart, periodEnd, paymentID, "paid"); err != nil {
+			return "", err
+		}
+		kind := NoticePaymentReceipt
+		if currentSub == nil || *currentSub != sub.ID {
+			kind = NoticeSubscriptionStarted
+		}
+		dedupe := "pay:" + paymentID
+		if paymentID == "" {
+			dedupe = "sub:" + sub.ID + ":" + FormatDate(periodStart)
+		}
+		if err := Enqueue(ctx, tx, ws, kind, dedupe, map[string]string{
+			"plan_name": spec.Name, "cycle": cycleLabel(cycle), "amount": amountLabel(currency, total, gst),
+			"next_renewal": FormatDate(periodEnd), "payment_id": paymentID,
+			"monthly_emails": groupThousands(spec.MonthlyEmails),
+		}); err != nil {
 			return "", err
 		}
 	}

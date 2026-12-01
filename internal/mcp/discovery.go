@@ -49,6 +49,7 @@ func (h *Handler) Robots(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte(`User-agent: *
 Allow: /$
 Allow: /login/
+Allow: /pricing/
 Allow: /llms.txt
 Allow: /install.sh
 Allow: /.well-known/mcp.json
@@ -63,6 +64,7 @@ func (h *Handler) Sitemap(w http.ResponseWriter, _ *http.Request) {
 	day := time.Now().UTC().Format("2006-01-02")
 	_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>` + h.BaseURL + `/pricing/</loc><lastmod>` + day + `</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>` + h.BaseURL + `/login/</loc><lastmod>` + day + `</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
 </urlset>
 `))

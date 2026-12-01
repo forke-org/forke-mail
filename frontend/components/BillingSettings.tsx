@@ -13,7 +13,8 @@ import { Check, CreditCard, Globe, Receipt, Server, ShieldCheck } from 'lucide-r
 import { FormEvent, useEffect, useState } from 'react';
 import { api, describeError } from '../lib/api';
 import { formatDate, number } from '../lib/format';
-import { formatMoney, isIndiaVisitor, openRazorpayCheckout, type CheckoutSession } from '../lib/razorpay';
+import { formatMoney, isIndiaVisitor, openRazorpayCheckout, type CheckoutSession, type RazorpayResponse } from '../lib/razorpay';
+import { Modal } from './Modal';
 import { useSession } from '../lib/session';
 import { useToast } from '../lib/toast';
 import type { BillingState, PlanSpec } from '../lib/types';
@@ -99,6 +100,8 @@ export default function BillingSettings() {
     }
   };
 
+  const [review, setReview] = useState<{ session: CheckoutSession; onPaid: (resp: RazorpayResponse) => Promise<void> } | null>(null);
+
   const subscribe = async (planId: string) => {
     setBusyPlan(planId);
     setError('');
@@ -110,12 +113,12 @@ export default function BillingSettings() {
         country: country.trim().toUpperCase(),
         gstin: gstin.trim().toUpperCase(),
       });
-      await openRazorpayCheckout(
+      setReview({
         session,
-        async (resp) => {
+        onPaid: async (resp) => {
           try {
             await api('POST', '/api/billing/verify', resp);
-            toast(`Upgraded to ${planId} plan.`, 'success');
+            toast(`Upgraded to ${session.plan_name ?? planId} plan.`, 'success');
             await refreshMe();
             reload();
           } catch (verifyErr) {
@@ -124,8 +127,24 @@ export default function BillingSettings() {
             setBusyPlan(null);
           }
         },
-        () => setBusyPlan(null),
-      );
+      });
+    } catch (err) {
+      setError(describeError(err));
+      setBusyPlan(null);
+    }
+  };
+
+  const closeReview = () => {
+    setReview(null);
+    setBusyPlan(null);
+  };
+
+  const pay = async () => {
+    if (!review) return;
+    const { session, onPaid } = review;
+    setReview(null);
+    try {
+      await openRazorpayCheckout(session, onPaid, () => setBusyPlan(null));
     } catch (err) {
       setError(describeError(err));
       setBusyPlan(null);
@@ -160,9 +179,9 @@ export default function BillingSettings() {
         return;
       }
       const session = await api<CheckoutSession>('POST', '/api/billing/dedicated-ip', { enabled: true, currency });
-      await openRazorpayCheckout(
+      setReview({
         session,
-        async (resp) => {
+        onPaid: async (resp) => {
           try {
             await api('POST', '/api/billing/verify', resp);
             toast('Dedicated IP add-on activated.', 'success');
@@ -174,8 +193,7 @@ export default function BillingSettings() {
             setBusyPlan(null);
           }
         },
-        () => setBusyPlan(null),
-      );
+      });
     } catch (err) {
       setError(describeError(err));
       setBusyPlan(null);
@@ -184,6 +202,7 @@ export default function BillingSettings() {
 
   return (
     <div className="flex flex-col gap-5">
+      {review ? <CheckoutReview session={review.session} onClose={closeReview} onPay={pay} /> : null}
       {inTrial ? (
         <Callout tone="accent" title={`Pro trial active · ${trialDays} day${trialDays === 1 ? '' : 's'} remaining`}>
           You have full Pro limits (60,000 emails/month, 15,000 contacts, 20 domains, 10 webhooks, 60-day retention) until{' '}
@@ -468,5 +487,49 @@ export default function BillingSettings() {
         <DefinitionRow label="Support email"><a className="text-accent-ink hover:underline" href="mailto:support@forke.space">support@forke.space</a></DefinitionRow>
       </Card>
     </div>
+  );
+}
+
+function CheckoutReview({ session, onClose, onPay }: { session: CheckoutSession; onClose: () => void; onPay: () => void }) {
+  const currency = session.currency;
+  const total = session.total_amount ?? 0;
+  const gst = session.gst_amount ?? 0;
+  const base = session.base_amount ?? total;
+  const yearly = session.cycle === 'yearly';
+  const title = session.kind === 'dedicated_ip' ? 'Dedicated IP add-on' : `${session.plan_name ?? 'Forke Mail'} plan`;
+  return (
+    <Modal
+      title="Review your plan"
+      description="Check the details, then continue to Razorpay to pay securely."
+      onClose={onClose}
+      footer={
+        <div className="flex w-full items-center justify-end gap-2">
+          <Button className="h-9" onClick={onClose}>Cancel</Button>
+          <Button className="h-9" variant="primary" icon={ShieldCheck} onClick={onPay}>Continue to payment</Button>
+        </div>
+      }
+    >
+      <div className="flex items-baseline justify-between gap-4">
+        <div>
+          <div className="text-sm font-semibold text-ink">{title}</div>
+          <div className="mt-0.5 text-[13px] text-muted">Billed {yearly ? 'yearly' : 'monthly'}</div>
+        </div>
+        <div className="text-right">
+          <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">{formatMoney(total, currency)}</div>
+          <div className="text-[12px] text-muted">per {yearly ? 'year' : 'month'}</div>
+        </div>
+      </div>
+      <div className="mt-4 rounded-lg border border-line px-4">
+        <DefinitionRow label="Price">{formatMoney(base, currency)}</DefinitionRow>
+        {gst > 0 ? <DefinitionRow label={`GST (${session.gst_rate ?? 18}%)`}>{formatMoney(gst, currency)}</DefinitionRow> : null}
+        <DefinitionRow label="Due today"><span className="font-semibold tabular-nums">{formatMoney(total, currency)}</span></DefinitionRow>
+        <DefinitionRow label="Renews">Every {yearly ? 'year' : 'month'} until you cancel</DefinitionRow>
+      </div>
+      <ul className="mt-4 flex flex-col gap-2 text-[13px] text-muted">
+        <li className="flex items-start gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-accent" />Cancel anytime from Billing. Your plan stays active until the end of the period you paid for.</li>
+        <li className="flex items-start gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-accent" />A receipt is emailed to you after every payment.</li>
+        <li className="flex items-start gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-accent" />Payments are processed by Razorpay. Forke never sees your card or UPI details.</li>
+      </ul>
+    </Modal>
   );
 }
