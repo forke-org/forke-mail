@@ -135,7 +135,7 @@ const messages: Record<string, string> = {
   webhook_dns_unavailable: 'That hostname could not be resolved.',
   invalid_webhook_events: 'Choose at least one event.',
   webhook_endpoint_limit: 'This workspace has reached its plan webhook endpoint limit.',
-  plan_monthly_limit_reached: 'You have reached your Free plan monthly email allowance. Upgrade to continue sending.',
+  plan_monthly_limit_reached: 'You have reached this month\'s email limit for your plan. Upgrade your plan to keep sending.',
   contact_limit_reached: 'Your workspace has reached the contact limit for its current plan. Upgrade to add more contacts.',
   domain_limit_reached: 'Your workspace has reached the sending domain limit for its current plan. Upgrade to add more domains.',
   invalid_gstin: 'Enter a valid 15-character Indian GSTIN.',

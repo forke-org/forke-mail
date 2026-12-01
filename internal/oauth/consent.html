@@ -32,6 +32,7 @@
 <div class="stack-xs">
 <h1>Connect {{.Client}}</h1>
 <p class="muted">{{.Client}} wants to use Forke Mail as <strong>{{.Email}}</strong>.</p>
+<p class="muted small">Forke Mail doesn't verify app names. Only allow this if you just started connecting {{.Client}} yourself. After you allow it, you go back to <strong>{{.ReturnTo}}</strong>.</p>
 </div>
 <form method="post" action="/oauth/authorize" class="stack">
 {{range $k, $v := .Params}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}
