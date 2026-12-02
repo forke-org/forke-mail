@@ -94,6 +94,8 @@ func TestWebhookIdempotencyAndActivation(t *testing.T) {
 }
 
 func TestTrialExpiryAndOverageBilling(t *testing.T) {
+	plans.ChargeIndiaGST = true
+	defer func() { plans.ChargeIndiaGST = false }()
 	pool := dbtest.Pool(t)
 	wsTrial := dbtest.Workspace(t, pool, "pro", 0)
 	dbtest.Exec(t, pool, `UPDATE workspaces SET trial_ends_at = now() - interval '1 hour' WHERE id = $1`, wsTrial)
@@ -149,6 +151,8 @@ func (m *mockClient) CreateAddon(_ context.Context, _, _ string, _ int, _, _ str
 }
 
 func TestSubscribeAndVerifyHandler(t *testing.T) {
+	plans.ChargeIndiaGST = true
+	defer func() { plans.ChargeIndiaGST = false }()
 	pool := dbtest.Pool(t)
 	ws := dbtest.Workspace(t, pool, "free", 0)
 	h := &Handler{
