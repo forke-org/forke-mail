@@ -222,9 +222,9 @@ func (s *session) handle(req rpcRequest) (rpcResponse, bool) {
 	return res, true
 }
 
-const instructions = `Forke Mail sends transactional emails and broadcasts through Amazon SES. Start with get_account to see the project, credits, verified domains and whether you are using a test key.
+const instructions = `Forke Mail sends transactional emails and broadcasts through Amazon SES. Start with get_account to see the project, plan, emails left this month, verified domains and whether you are using a test key.
 Safety: some tools answer with CONFIRMATION NEEDED instead of acting. Show the user the summary in the chat (say clearly when it can't be undone), wait for an explicit yes, then call the same tool again with the same arguments plus confirm_token. Never confirm on the user's behalf.
-Money: never try to buy, pay or add credits yourself. If a send fails for credits or limits, tell the user what to do.
+Money: never try to buy, pay or add credits yourself. If a send fails for credits or plan limits, tell the user how many emails are left, when the limit resets, and that they can upgrade at billing.manage_url.
 Building an app: create a test API key (create_api_key with mode "test") for development; test sends are stored but never delivered. Read the resource forke-mail://guide for the HTTP API and code samples.`
 
 type gate struct {

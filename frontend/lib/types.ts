@@ -34,6 +34,10 @@ export interface Me {
     monthly_limit: number;
     workspace_sent_this_month: number;
     plan_monthly_limit: number;
+    plan_monthly_ceiling: number;
+    extra_emails_this_month: number;
+    remaining_this_month: number | null;
+    resets_on: string;
   };
   billing: {
     billing_cycle: 'monthly' | 'yearly';

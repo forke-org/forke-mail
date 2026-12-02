@@ -81,7 +81,7 @@ func get(path string) func(c *call, a map[string]any) (any, error) {
 
 var tools = []*tool{
 	{Name: "get_account", Title: "Get account", ReadOnly: true,
-		Description: "Current project, plan, credits and limits, warm-up status, verified sending domains and whether this connection uses a test key. Call this first.",
+		Description: "Current project and plan (workspace.plan_name), emails used and left this month (quota.workspace_sent_this_month, quota.remaining_this_month, quota.resets_on, quota.extra_emails_this_month), plan limits and renewal (billing), warm-up status, verified sending domains and whether this connection uses a test key. Call this first.",
 		Run: func(c *call, a map[string]any) (any, error) {
 			raw, err := c.do("GET", "/api/me", nil, "")
 			if err != nil {
@@ -91,7 +91,7 @@ var tools = []*tool{
 			if c.id.Test {
 				mode = "test (emails are stored, never delivered, no credits used)"
 			}
-			return obj{"key_mode": mode, "account": raw}, nil
+			return obj{"summary": accountSummary(raw), "key_mode": mode, "account": raw}, nil
 		}},
 	{Name: "list_projects", Title: "List projects", ReadOnly: true,
 		Description: "Projects (workspaces) the signed-in user belongs to.", Run: get("/api/projects")},
