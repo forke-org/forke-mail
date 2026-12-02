@@ -8,7 +8,7 @@
  * commercial license from Forke Inc. is strictly prohibited.
  */
 
-import { planLabel, planTone } from '../lib/plans';
+import { planLabel, planTone, INDIA_GST_RATE, INR_LABEL, indiaGST, inrWithTax } from '../lib/plans';
 import clsx from 'clsx';
 import { Check, CreditCard, Download, Globe, Receipt, Server, ShieldCheck } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
@@ -27,7 +27,7 @@ function planAmount(plan: PlanSpec, cycle: 'monthly' | 'yearly', currency: 'USD'
   if (currency === 'INR') {
     const base = cycle === 'yearly' ? plan.yearly_inr_base_paise : plan.monthly_inr_base_paise;
     const fullYearBase = cycle === 'yearly' ? plan.monthly_inr_base_paise * 12 : 0;
-    const gst = Math.floor((base * 18) / 100);
+    const gst = indiaGST(base);
     return { base, fullYearBase, gst, total: base + gst };
   }
   const base = cycle === 'yearly' ? plan.yearly_usd_cents : plan.monthly_usd_cents;
@@ -77,8 +77,8 @@ export default function BillingSettings() {
   const ipReady = currency === 'INR' ? d.razorpay.dedicated_ip_inr : d.razorpay.dedicated_ip_usd;
   const indiaFirst = isIndiaVisitor(d.billing_country || d.detected_country);
   const currencyOrder: Array<{ id: 'INR' | 'USD'; label: string }> = indiaFirst
-    ? [{ id: 'INR', label: 'India (INR + 18% GST)' }, { id: 'USD', label: 'International (USD)' }]
-    : [{ id: 'USD', label: 'International (USD)' }, { id: 'INR', label: 'India (INR + 18% GST)' }];
+    ? [{ id: 'INR', label: INR_LABEL }, { id: 'USD', label: 'International (USD)' }]
+    : [{ id: 'USD', label: 'International (USD)' }, { id: 'INR', label: INR_LABEL }];
 
   const saveTax = async (e: FormEvent) => {
     e.preventDefault();
@@ -266,7 +266,7 @@ export default function BillingSettings() {
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <span className="text-xs text-muted">
               {d.current_period_end ? `Current period ends ${formatDate(d.current_period_end)}. ` : ''}
-              {d.plan_spec.overage_allowed ? 'Extra emails beyond your allowance are billed at end of month ($0.70 / ₹70 + GST per 1,000).' : 'The Hobby plan pauses at 3,000 emails/month or 100/day.'}
+              {d.plan_spec.overage_allowed ? `Extra emails beyond your allowance are billed with your next renewal ($0.70 / ${inrWithTax('₹70')} per 1,000), up to twice your allowance.` : 'The Hobby plan pauses at 3,000 emails/month or 100/day.'}
             </span>
             <Button size="sm" onClick={cancelSub} loading={busyPlan === 'cancel'}>
               {inTrial ? 'End Team trial early' : 'Cancel at period end'}
@@ -314,7 +314,7 @@ export default function BillingSettings() {
           <div className="mb-4">
             <Callout tone="warn" title={`${currency} plans are not active yet`}>
               {currency === 'USD'
-                ? 'International USD payments are pending activation in Razorpay. Switch to India (INR + 18% GST) to test checkout right now.'
+                ? `International USD payments are pending activation in Razorpay. Switch to ${INR_LABEL} to test checkout right now.`
                 : 'INR Razorpay plan IDs are missing from server configuration.'}
             </Callout>
           </div>
@@ -349,9 +349,9 @@ export default function BillingSettings() {
                     </span>
                     <span className="text-xs text-muted">/ {cycle === 'yearly' ? 'yr' : 'mo'}</span>
                   </div>
-                  {p.paid && currency === 'INR' ? (
+                  {p.paid && currency === 'INR' && amt.gst > 0 ? (
                     <p className="mt-1 text-[11.5px] text-muted tabular-nums">
-                      + 18% GST ({formatMoney(amt.gst, 'INR')}) = <span className="font-medium text-ink">{formatMoney(amt.total, 'INR')}</span>
+                      + {INDIA_GST_RATE}% GST ({formatMoney(amt.gst, 'INR')}) = <span className="font-medium text-ink">{formatMoney(amt.total, 'INR')}</span>
                     </p>
                   ) : (
                     <p className="mt-1 text-[11.5px] text-muted">
@@ -407,7 +407,7 @@ export default function BillingSettings() {
         <Card
           title="Dedicated IP add-on"
           icon={Server}
-          description="Send from your own dedicated IP address on Business ($30/mo USD or ₹3,000/mo + 18% GST = ₹3,540/mo INR)."
+          description={`Send from your own dedicated IP address on Business ($30/mo USD or ${inrWithTax('₹3,000/mo')} INR).`}
           actions={<Badge value={d.dedicated_ip ? 'active' : 'draft'}>{d.dedicated_ip ? 'Enabled' : 'Not enabled'}</Badge>}
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -421,7 +421,7 @@ export default function BillingSettings() {
                 <Button size="sm" onClick={() => toggleDedicatedIP(false)} loading={busyPlan === 'dedicated_ip'}>Remove Dedicated IP</Button>
               ) : (
                 <Button size="sm" variant="primary" disabled={!ipReady} onClick={() => toggleDedicatedIP(true)} loading={busyPlan === 'dedicated_ip'}>
-                  Add Dedicated IP ({currency === 'INR' ? '₹3,540/mo incl. GST' : '$30/mo'})
+                  Add Dedicated IP ({currency === 'INR' ? inrWithTax('₹3,000/mo') : '$30/mo'})
                 </Button>
               )
             ) : null}
@@ -429,7 +429,7 @@ export default function BillingSettings() {
         </Card>
       ) : null}
 
-      <Card title="Billing region & GST details" icon={Globe} description="Customers in India are billed in INR with 18% GST shown separately; international customers are billed in USD.">
+      <Card title="Billing region & tax details" icon={Globe} description={INDIA_GST_RATE > 0 ? `Customers in India are billed in INR with ${INDIA_GST_RATE}% GST shown separately; international customers are billed in USD.` : 'Customers in India are billed in INR; international customers are billed in USD.'}>
         <form onSubmit={saveTax} className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-end">
           <Field label="Country code" hint="2-letter ISO (IN, US, GB...)">
             <Input
@@ -444,7 +444,7 @@ export default function BillingSettings() {
               placeholder="IN"
             />
           </Field>
-          <Field label="GSTIN (optional, India)" hint="Shown on Indian tax invoices if provided.">
+          <Field label="GSTIN (optional, India)" hint="Shown on your invoices if provided.">
             <Input value={gstin} disabled={!canManage} onChange={(e) => setGstin(e.target.value.toUpperCase())} placeholder="22AAAAA0000A1Z5" />
           </Field>
           {canManage ? <Button type="submit" loading={savingTax}>Save tax info</Button> : null}

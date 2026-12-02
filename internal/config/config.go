@@ -77,10 +77,11 @@ type Razorpay struct {
 }
 
 type Seller struct {
-	Name    string
-	Address string
-	GSTIN   string
-	Email   string
+	GSTRegistered bool
+	Name          string
+	Address       string
+	GSTIN         string
+	Email         string
 }
 
 func (r Razorpay) Enabled() bool {
@@ -217,10 +218,11 @@ func Load() (Config, error) {
 func loadRazorpay(errs *[]error) Razorpay {
 	r := Razorpay{
 		Seller: Seller{
-			Name:    get("INVOICE_SELLER_NAME", "Forke"),
-			Address: strings.ReplaceAll(strings.TrimSpace(os.Getenv("INVOICE_SELLER_ADDRESS")), `\n`, "\n"),
-			GSTIN:   strings.ToUpper(strings.TrimSpace(os.Getenv("INVOICE_SELLER_GSTIN"))),
-			Email:   get("INVOICE_SELLER_EMAIL", "support@forke.space"),
+			GSTRegistered: strings.EqualFold(strings.TrimSpace(os.Getenv("GST_REGISTERED")), "true"),
+			Name:          get("INVOICE_SELLER_NAME", "Forke"),
+			Address:       strings.ReplaceAll(strings.TrimSpace(os.Getenv("INVOICE_SELLER_ADDRESS")), `\n`, "\n"),
+			GSTIN:         strings.ToUpper(strings.TrimSpace(os.Getenv("INVOICE_SELLER_GSTIN"))),
+			Email:         get("INVOICE_SELLER_EMAIL", "support@forke.space"),
 		},
 		KeyID:         strings.TrimSpace(os.Getenv("RAZORPAY_KEY_ID")),
 		KeySecret:     strings.TrimSpace(os.Getenv("RAZORPAY_KEY_SECRET")),
