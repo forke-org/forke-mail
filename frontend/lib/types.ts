@@ -79,6 +79,7 @@ export interface PlanSpec {
 }
 
 export interface BillingInvoice {
+  invoice_number: string;
   id: string;
   kind: 'subscription' | 'overage' | 'dedicated_ip';
   plan: string;

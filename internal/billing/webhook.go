@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -139,13 +140,21 @@ func (wh *Webhook) handleEvent(ctx context.Context, tx pgx.Tx, env webhookEnvelo
 		}
 	case "subscription.halted":
 		if sub.ID != "" {
-			if _, err := tx.Exec(ctx, `
-				UPDATE workspaces SET plan = 'free', daily_limit = 100, rate_limit_per_sec = 5,
+			var ws, plan string
+			err := tx.QueryRow(ctx, `
+				WITH prev AS (SELECT id, plan FROM workspaces WHERE razorpay_subscription_id = $1 FOR UPDATE)
+				UPDATE workspaces w SET plan = 'free', daily_limit = 100, rate_limit_per_sec = 5,
 					subscription_status = 'halted', cancel_at_period_end = false, dedicated_ip = false
-				WHERE razorpay_subscription_id = $1`, sub.ID); err != nil {
+				FROM prev WHERE w.id = prev.id RETURNING w.id, prev.plan`, sub.ID).Scan(&ws, &plan)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
-			_, err := tx.Exec(ctx, `
+			if ws != "" {
+				if err := Enqueue(ctx, tx, ws, NoticeSubscriptionHalted, "halt:"+sub.ID, map[string]string{"plan_name": plans.For(plan).Name}); err != nil {
+					return err
+				}
+			}
+			_, err = tx.Exec(ctx, `
 				UPDATE workspaces SET dedicated_ip = false, razorpay_ip_subscription_id = NULL
 				WHERE razorpay_ip_subscription_id = $1`, sub.ID)
 			return err
@@ -159,17 +168,35 @@ func (wh *Webhook) handleEvent(ctx context.Context, tx pgx.Tx, env webhookEnvelo
 				periodEnded = true
 			}
 			if periodEnded {
-				if _, err := tx.Exec(ctx, `
-					UPDATE workspaces SET plan = 'free', daily_limit = 100, rate_limit_per_sec = 5,
+				var ws, plan string
+				err := tx.QueryRow(ctx, `
+					WITH prev AS (SELECT id, plan FROM workspaces WHERE razorpay_subscription_id = $1 FOR UPDATE)
+					UPDATE workspaces w SET plan = 'free', daily_limit = 100, rate_limit_per_sec = 5,
 						subscription_status = $2, cancel_at_period_end = false, dedicated_ip = false, razorpay_subscription_id = NULL
-					WHERE razorpay_subscription_id = $1`, sub.ID, strings.TrimPrefix(env.Event, "subscription.")); err != nil {
+					FROM prev WHERE w.id = prev.id RETURNING w.id, prev.plan`, sub.ID, strings.TrimPrefix(env.Event, "subscription.")).Scan(&ws, &plan)
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return err
 				}
+				if ws != "" {
+					if err := Enqueue(ctx, tx, ws, NoticeSubscriptionEnded, "end:"+sub.ID, map[string]string{"plan_name": plans.For(plan).Name}); err != nil {
+						return err
+					}
+				}
 			} else {
-				if _, err := tx.Exec(ctx, `
+				var ws, plan string
+				var periodEnd *time.Time
+				err := tx.QueryRow(ctx, `
 					UPDATE workspaces SET subscription_status = $2, cancel_at_period_end = true
-					WHERE razorpay_subscription_id = $1`, sub.ID, strings.TrimPrefix(env.Event, "subscription.")); err != nil {
+					WHERE razorpay_subscription_id = $1 RETURNING id, plan, current_period_end`, sub.ID, strings.TrimPrefix(env.Event, "subscription.")).Scan(&ws, &plan, &periodEnd)
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return err
+				}
+				if ws != "" {
+					if err := Enqueue(ctx, tx, ws, NoticeCancellationScheduled, "cancel:"+sub.ID, map[string]string{
+						"plan_name": plans.For(plan).Name, "period_end": FormatDate(periodEnd),
+					}); err != nil {
+						return err
+					}
 				}
 			}
 			_, err := tx.Exec(ctx, `
@@ -185,7 +212,12 @@ func (wh *Webhook) handleEvent(ctx context.Context, tx pgx.Tx, env webhookEnvelo
 				if currency != plans.CurrencyINR && currency != plans.CurrencyUSD {
 					currency = plans.CurrencyUSD
 				}
-				return insertInvoice(ctx, tx, ws, "subscription", plan, currency, 0, 0, env.Payload.Payment.Entity.Amount, 0, "", nil, nil, payID, "failed")
+				if err := insertInvoice(ctx, tx, ws, "subscription", plan, currency, 0, 0, env.Payload.Payment.Entity.Amount, 0, "", nil, nil, payID, "failed"); err != nil {
+					return err
+				}
+				return Enqueue(ctx, tx, ws, NoticePaymentFailed, "fail:"+payID, map[string]string{
+					"plan_name": plans.For(plan).Name, "amount": FormatMoney(currency, env.Payload.Payment.Entity.Amount),
+				})
 			}
 		}
 	}

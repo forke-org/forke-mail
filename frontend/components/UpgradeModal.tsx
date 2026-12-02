@@ -20,12 +20,12 @@ export default function UpgradeModal() {
   const needed = upgrade.required ? ` This action needs ${upgrade.required} and you have ${upgrade.remaining ?? 0} left.` : '';
   return (
     <Modal
-      title={freePlan ? 'You reached your Free plan limit' : "You've reached your plan limit"}
+      title={freePlan ? 'You reached your Hobby plan limit' : "You've reached your plan limit"}
       onClose={hideUpgrade}
       footer={(
         <>
           <Button onClick={hideUpgrade}>Not now</Button>
-          <ButtonLink variant="primary" href="/settings/?tab=billing" onClick={hideUpgrade}>View plans &amp; upgrade</ButtonLink>
+          <ButtonLink variant="primary" href="/billing/" onClick={hideUpgrade}>View plans &amp; upgrade</ButtonLink>
         </>
       )}
     >
@@ -33,11 +33,11 @@ export default function UpgradeModal() {
         {trial
           ? `Trial workspaces can send ${limit} emails in total. You have used ${used}.${needed}`
           : freePlan
-            ? `The Free plan includes ${limit.toLocaleString()} emails/month (100/day), 1,000 contacts, 3 domains, and 1 webhook.${needed}`
+            ? `The Hobby plan includes ${limit.toLocaleString()} emails/month (100/day), 1,000 contacts, 3 domains, and 1 webhook.${needed}`
             : `Your current plan limit has been reached.${needed}`}
       </p>
       {limit > 0 ? <Meter value={Math.min(used, limit)} max={limit} className="h-2" /> : null}
-      <p className="text-xs text-muted">Upgrade to Starter, Pro, or Scale to raise your limits and keep sending without daily caps.</p>
+      <p className="text-xs text-muted">Upgrade to Indie, Team or Business to raise your limits and keep sending without daily caps.</p>
     </Modal>
   );
 }

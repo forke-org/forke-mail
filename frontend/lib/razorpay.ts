@@ -15,6 +15,13 @@ export interface CheckoutSession {
   name: string;
   description: string;
   prefill?: { name?: string; email?: string };
+  kind?: 'dedicated_ip';
+  plan_name?: string;
+  cycle?: 'monthly' | 'yearly';
+  base_amount?: number;
+  gst_amount?: number;
+  total_amount?: number;
+  gst_rate?: number;
 }
 
 export interface RazorpayResponse {
@@ -63,9 +70,12 @@ export async function openRazorpayCheckout(
     name: session.name,
     description: session.description,
     prefill: session.prefill,
-    theme: { color: '#ff7a00' },
+    image: `${window.location.origin}/forke-mark.png`,
+    theme: { color: '#1a1919', backdrop_color: '#0b0908' },
     modal: {
       ondismiss: () => onDismiss?.(),
+      confirm_close: true,
+      animation: true,
     },
     handler: (resp: RazorpayResponse) => {
       void onSuccess(resp);

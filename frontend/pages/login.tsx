@@ -10,7 +10,8 @@
 
 import { ArrowLeft, ArrowRight, MailCheck } from 'lucide-react';
 import Link from 'next/link';
-import { FormEvent, useState } from 'react';
+import { useRouter } from 'next/router';
+import { FormEvent, useEffect, useState } from 'react';
 import AuthFrame from '../components/AuthFrame';
 import { Button, Field, FormError, Input } from '../components/ui';
 import { api, describeError } from '../lib/api';
@@ -69,7 +70,11 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const [requesting, setRequesting] = useState(false);
+  useEffect(() => {
+    if (router.isReady && router.query.access === '1') setRequesting(true);
+  }, [router.isReady, router.query.access]);
   const set = (key: 'email' | 'password') => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const submit = async (e: FormEvent) => {

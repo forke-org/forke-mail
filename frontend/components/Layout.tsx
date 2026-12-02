@@ -8,6 +8,7 @@
  * commercial license from Forke Inc. is strictly prohibited.
  */
 
+import { planLabel, planTone } from '../lib/plans';
 import { AsciiReveal } from 'ascii-reveal';
 import clsx from 'clsx';
 import { ChevronsUpDown, LogOut, Menu, Search, Settings, X } from 'lucide-react';
@@ -49,7 +50,7 @@ function Usage() {
   return (
     <div className="px-1">
       <div className="mb-2 flex items-center justify-between text-xs">
-        <span className="font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase">{trial ? 'Trial sends' : proTrial ? 'Pro trial' : 'This month'}</span>
+        <span className="font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase">{trial ? 'Trial sends' : proTrial ? 'Team trial' : 'This month'}</span>
         <span className="text-muted tabular-nums">{trial ? `${number(used)} / ${number(limit)}` : `${compact(used)}${limit > 0 ? ` / ${compact(limit)}` : ''}`}</span>
       </div>
       {limit > 0 ? <Meter value={Math.min(used, limit)} max={limit} /> : <div className="text-[11px] text-muted">No monthly cap</div>}
@@ -60,7 +61,7 @@ function Usage() {
 
 function AccountMenu({ onNavigate }: { onNavigate: () => void }) {
   const me = useMe();
-  const { trial, logout } = useSession();
+  const { proTrial, logout } = useSession();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -86,7 +87,7 @@ function AccountMenu({ onNavigate }: { onNavigate: () => void }) {
           </div>
           <div className="flex flex-col gap-2 border-b border-line px-3 py-3 text-xs">
             <div className="flex items-center justify-between gap-2"><span className="text-muted">Workspace</span><span className="truncate font-medium text-ink">{me.workspace.name}</span></div>
-            <div className="flex items-center justify-between gap-2"><span className="text-muted">Plan</span><Badge value={trial ? 'trial' : 'paid'} /></div>
+            <div className="flex items-center justify-between gap-2"><span className="text-muted">Plan</span><Badge tone={planTone(me.workspace.plan)}>{planLabel(me.workspace.plan, proTrial)}</Badge></div>
             {me.user ? <div className="flex items-center justify-between gap-2"><span className="text-muted">Role</span><Badge value={me.user.role} /></div> : null}
           </div>
           <div className="p-1">
@@ -112,7 +113,7 @@ function AccountMenu({ onNavigate }: { onNavigate: () => void }) {
         <Avatar name={name} className="size-8 text-[11px]" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-ink">{name}</span>
-          <span className="block truncate text-[11.5px] text-muted">{me.workspace.name} · {trial ? 'Trial' : 'Paid'}</span>
+          <span className="block truncate text-[11.5px] text-muted">{me.workspace.name} · {planLabel(me.workspace.plan, proTrial)}</span>
         </span>
         <ChevronsUpDown className="size-3.5 shrink-0 text-muted" />
       </button>

@@ -8,6 +8,7 @@
  * commercial license from Forke Inc. is strictly prohibited.
  */
 
+import { planLabel } from '../lib/plans';
 import clsx from 'clsx';
 import { Check, ChevronsUpDown, Plus } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
@@ -95,7 +96,7 @@ export default function ProjectSwitcher() {
                 <span className="grid size-6 shrink-0 place-items-center rounded-[4px] bg-surface-3 text-[11px] font-semibold text-ink">{p.name.slice(0, 1).toUpperCase()}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] text-ink">{p.name}</span>
-                  <span className="block text-[11px] text-muted">{p.members} {p.members === 1 ? 'member' : 'members'} · {p.plan}</span>
+                  <span className="block text-[11px] text-muted">{p.members} {p.members === 1 ? 'member' : 'members'} · {planLabel(p.plan)}</span>
                 </span>
                 <Badge value={p.role} />
                 {p.current ? <Check className="size-3.5 shrink-0 text-accent" /> : <span className="size-3.5 shrink-0" />}

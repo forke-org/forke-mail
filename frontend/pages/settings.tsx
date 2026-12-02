@@ -8,6 +8,7 @@
  * commercial license from Forke Inc. is strictly prohibited.
  */
 
+import { planLabel, planTone } from '../lib/plans';
 import { BellRing, CalendarClock, CreditCard, Globe, HeartPulse, History, UserRound } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormEvent, useEffect, useState } from 'react';
@@ -39,7 +40,7 @@ function General() {
   const effectiveCap = trial ? me.quota.trial_limit : planLimit > 0 ? planLimit : monthLimit;
   return (
     <div className="flex flex-col gap-5">
-      <Card title="Plan and usage" icon={CreditCard} actions={<div className="flex items-center gap-2"><Badge value={me.workspace.plan} />{proTrial ? <Badge value="trial" /> : null}<ButtonLink size="sm" href="/settings/?tab=billing">Manage billing</ButtonLink></div>}>
+      <Card title="Plan and usage" icon={CreditCard} actions={<div className="flex items-center gap-2"><Badge tone={planTone(me.workspace.plan)}>{planLabel(me.workspace.plan, proTrial)}</Badge><ButtonLink size="sm" href="/billing/">Manage billing</ButtonLink></div>}>
         <div className="grid gap-5 md:grid-cols-3">
           <div>
             <div className="text-[13px] text-muted">{trial ? 'Trial sends' : 'Sent this month'}</div>

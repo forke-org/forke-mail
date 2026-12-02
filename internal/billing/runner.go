@@ -54,25 +54,139 @@ func (r Runner) Tick(ctx context.Context) {
 	if err := r.BillPreviousMonthOverages(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
 		slog.Error("billing overages", "err", err)
 	}
+	if err := r.NotifyUsage(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
+		slog.Error("billing usage notices", "err", err)
+	}
 }
 
 func (r Runner) ExpireTrials(ctx context.Context) error {
-	_, err := r.Pool.Exec(ctx, `
-		UPDATE workspaces
-		SET plan = 'free', daily_limit = 100, rate_limit_per_sec = 5, trial_ends_at = NULL
-		WHERE plan = 'pro' AND trial_ends_at IS NOT NULL AND trial_ends_at <= now() AND razorpay_subscription_id IS NULL`)
-	return err
+	return pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT id, trial_ends_at FROM workspaces
+			WHERE plan = 'pro' AND razorpay_subscription_id IS NULL AND NOT platform
+				AND trial_ends_at > now() AND trial_ends_at <= now() + interval '3 days'`)
+		if err != nil {
+			return err
+		}
+		ending, err := pgx.CollectRows(rows, pgx.RowToStructByPos[trialRow])
+		if err != nil {
+			return err
+		}
+		for _, t := range ending {
+			if err := Enqueue(ctx, tx, t.ID, NoticeTrialEnding, "trial-ending:"+t.ID+":"+FormatDate(&t.EndsAt), map[string]string{
+				"trial_end": FormatDate(&t.EndsAt), "plan_name": plans.For(plans.PlanPro).Name,
+			}); err != nil {
+				return err
+			}
+		}
+		rows, err = tx.Query(ctx, `
+			UPDATE workspaces
+			SET plan = 'free', daily_limit = 100, rate_limit_per_sec = 5, trial_ends_at = NULL
+			WHERE plan = 'pro' AND trial_ends_at IS NOT NULL AND trial_ends_at <= now() AND razorpay_subscription_id IS NULL
+			RETURNING id, now()`)
+		if err != nil {
+			return err
+		}
+		ended, err := pgx.CollectRows(rows, pgx.RowToStructByPos[trialRow])
+		if err != nil {
+			return err
+		}
+		for _, t := range ended {
+			if err := Enqueue(ctx, tx, t.ID, NoticeTrialEnded, "trial-ended:"+t.ID+":"+FormatDate(&t.EndsAt), map[string]string{
+				"plan_name": plans.For(plans.PlanPro).Name,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+type trialRow struct {
+	ID     string
+	EndsAt time.Time
 }
 
 func (r Runner) ExpireCancelledPeriods(ctx context.Context) error {
-	_, err := r.Pool.Exec(ctx, `
-		UPDATE workspaces
-		SET plan = 'free', daily_limit = 100, rate_limit_per_sec = 5,
-			cancel_at_period_end = false, dedicated_ip = false,
-			razorpay_subscription_id = NULL, razorpay_ip_subscription_id = NULL,
-			subscription_status = 'cancelled'
-		WHERE cancel_at_period_end AND current_period_end IS NOT NULL AND current_period_end <= now()`)
-	return err
+	return pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			WITH prev AS (
+				SELECT id, plan, current_period_end FROM workspaces
+				WHERE cancel_at_period_end AND current_period_end IS NOT NULL AND current_period_end <= now()
+				FOR UPDATE
+			)
+			UPDATE workspaces w
+			SET plan = 'free', daily_limit = 100, rate_limit_per_sec = 5,
+				cancel_at_period_end = false, dedicated_ip = false,
+				razorpay_subscription_id = NULL, razorpay_ip_subscription_id = NULL,
+				subscription_status = 'cancelled'
+			FROM prev WHERE w.id = prev.id
+			RETURNING w.id, prev.plan, prev.current_period_end`)
+		if err != nil {
+			return err
+		}
+		type endedRow struct {
+			ID, Plan string
+			End      time.Time
+		}
+		ended, err := pgx.CollectRows(rows, pgx.RowToStructByPos[endedRow])
+		if err != nil {
+			return err
+		}
+		for _, e := range ended {
+			if err := Enqueue(ctx, tx, e.ID, NoticeSubscriptionEnded, "end:"+e.ID+":"+FormatDate(&e.End), map[string]string{
+				"plan_name": plans.For(e.Plan).Name,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (r Runner) NotifyUsage(ctx context.Context, now time.Time) error {
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	nextMonth := monthStart.AddDate(0, 1, 0)
+	period := monthStart.Format("2006-01")
+	rows, err := r.Pool.Query(ctx, `
+		SELECT w.id, w.plan, w.billing_currency, COALESCE(SUM(u.sent_count), 0)::int
+		FROM workspaces w JOIN usage_daily u ON u.workspace_id = w.id
+		WHERE NOT w.platform AND w.plan IN ('free', 'starter', 'pro', 'scale') AND u.date >= $1::date
+		GROUP BY w.id, w.plan, w.billing_currency`, monthStart.Format("2006-01-02"))
+	if err != nil {
+		return err
+	}
+	type usageRow struct {
+		ID, Plan, Currency string
+		Sent               int
+	}
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[usageRow])
+	if err != nil {
+		return err
+	}
+	for _, u := range list {
+		spec := plans.For(u.Plan)
+		ceiling := spec.MonthlyCeiling()
+		if ceiling <= 0 {
+			continue
+		}
+		data := map[string]string{
+			"plan_name": spec.Name, "used": groupThousands(u.Sent), "included": groupThousands(spec.MonthlyEmails),
+			"ceiling": groupThousands(ceiling), "reset_date": FormatDate(&nextMonth),
+		}
+		switch {
+		case u.Sent >= ceiling:
+			err = Enqueue(ctx, r.Pool, u.ID, NoticeUsageLimit, "usage-limit:"+u.ID+":"+period, data)
+		case spec.OverageAllowed && u.Sent >= spec.MonthlyEmails:
+			_, _, _, per1k := plans.OverageCharge(u.Plan, u.Currency, 1000)
+			data["overage_rate"] = FormatMoney(u.Currency, per1k) + " per 1,000"
+			err = Enqueue(ctx, r.Pool, u.ID, NoticeUsageExtra, "usage-extra:"+u.ID+":"+period, data)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r Runner) BillPreviousMonthOverages(ctx context.Context, now time.Time) error {
