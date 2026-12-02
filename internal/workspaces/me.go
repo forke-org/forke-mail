@@ -8,6 +8,7 @@ package workspaces
 import (
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"forkemail/internal/auth"
@@ -24,6 +25,7 @@ type Handler struct {
 	APILimit       func(plan string) ratelimit.Rule
 	GlobalSendRate func() float64
 	TrialSendRate  float64
+	BaseURL        string
 }
 
 type meResponse struct {
@@ -41,6 +43,8 @@ type meWorkspace struct {
 	ID            string  `json:"id"`
 	Name          string  `json:"name"`
 	Plan          string  `json:"plan"`
+	PlanName      string  `json:"plan_name"`
+	PlanTrial     bool    `json:"plan_trial"`
 	Status        string  `json:"status"`
 	SendingPaused bool    `json:"sending_paused"`
 	PauseReason   *string `json:"pause_reason"`
@@ -59,14 +63,18 @@ type meKey struct {
 }
 
 type meQuota struct {
-	TrialUsed          int   `json:"trial_used"`
-	TrialLimit         int   `json:"trial_limit"`
-	DailyLimit         int   `json:"daily_limit"`
-	SentToday          int   `json:"sent_today"`
-	SentMonth          int64 `json:"sent_this_month"`
-	MonthLimit         int64 `json:"monthly_limit"`
-	WorkspaceSentMonth int64 `json:"workspace_sent_this_month"`
-	PlanMonthlyLimit   int   `json:"plan_monthly_limit"`
+	TrialUsed          int    `json:"trial_used"`
+	TrialLimit         int    `json:"trial_limit"`
+	DailyLimit         int    `json:"daily_limit"`
+	SentToday          int    `json:"sent_today"`
+	SentMonth          int64  `json:"sent_this_month"`
+	MonthLimit         int64  `json:"monthly_limit"`
+	WorkspaceSentMonth int64  `json:"workspace_sent_this_month"`
+	PlanMonthlyLimit   int    `json:"plan_monthly_limit"`
+	PlanMonthlyCeiling int    `json:"plan_monthly_ceiling"`
+	ExtraEmailsMonth   int64  `json:"extra_emails_this_month"`
+	RemainingMonth     *int64 `json:"remaining_this_month"`
+	ResetsOn           string `json:"resets_on"`
 }
 
 type meBilling struct {
@@ -83,6 +91,9 @@ type meBilling struct {
 	MaxWebhooks        int        `json:"max_webhooks"`
 	RetentionDays      int        `json:"retention_days"`
 	OverageAllowed     bool       `json:"overage_allowed"`
+	OverageUSDPer1k    int        `json:"overage_usd_per_1k_cents"`
+	OverageINRPer1k    int        `json:"overage_inr_per_1k_paise"`
+	ManageURL          string     `json:"manage_url"`
 }
 
 type meRateLimits struct {
@@ -130,6 +141,13 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		resp.Quota.DailyLimit = spec.DailyLimit
 	}
 	resp.Quota.PlanMonthlyLimit = spec.MonthlyEmails
+	resp.Quota.PlanMonthlyCeiling = spec.MonthlyCeiling()
+	resp.Workspace.PlanName = spec.Name
+	resp.Workspace.PlanTrial = resp.Workspace.Plan == plans.PlanPro && resp.Billing.TrialEndsAt != nil
+	_, overageUSD, _, _ := plans.OverageCharge(resp.Workspace.Plan, plans.CurrencyUSD, 1000)
+	_, overageINR, _, _ := plans.OverageCharge(resp.Workspace.Plan, plans.CurrencyINR, 1000)
+	resp.Billing.OverageUSDPer1k = overageUSD
+	resp.Billing.OverageINRPer1k = overageINR
 	resp.Billing.MaxContacts = spec.MaxContacts
 	resp.Billing.MaxDomains = spec.MaxDomains
 	resp.Billing.MaxWebhooks = spec.MaxWebhooks
@@ -148,6 +166,8 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, r, err)
 		return
 	}
+	resp.fillMonth(time.Now().UTC())
+	resp.Billing.ManageURL = strings.TrimRight(h.BaseURL, "/") + "/billing/"
 	rows, err := h.Pool.Query(r.Context(), `
 		SELECT name FROM domains WHERE workspace_id = $1 AND status = 'verified' ORDER BY name`, id.WorkspaceID)
 	if err == nil {
@@ -164,4 +184,21 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		SendPerSecond: math.Round(SendRate(resp.Workspace.Plan, configuredRate, h.GlobalSendRate(), h.TrialSendRate)*1000) / 1000,
 	}
 	httpx.JSON(w, http.StatusOK, resp)
+}
+
+func (resp *meResponse) fillMonth(now time.Time) {
+	next := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, 0)
+	resp.Quota.ResetsOn = next.Format("2006-01-02")
+	used := resp.Quota.WorkspaceSentMonth
+	if included := int64(resp.Quota.PlanMonthlyLimit); resp.Billing.OverageAllowed && included > 0 && used > included {
+		resp.Quota.ExtraEmailsMonth = used - included
+	}
+	switch {
+	case resp.Workspace.Plan == plans.PlanTrial:
+		left := int64(max(resp.Quota.TrialLimit-resp.Quota.TrialUsed, 0))
+		resp.Quota.RemainingMonth = &left
+	case resp.Quota.PlanMonthlyCeiling > 0:
+		left := max(int64(resp.Quota.PlanMonthlyCeiling)-used, 0)
+		resp.Quota.RemainingMonth = &left
+	}
 }

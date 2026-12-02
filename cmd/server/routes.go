@@ -102,7 +102,7 @@ func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services
 		authn.Admins = svc.admins
 	}
 	account := &accounts.Handler{Pool: pool, Admins: svc.admins, WorkspaceName: cfg.ForkeWorkspace, SecureCookies: secureCookies, Failures: failures}
-	me := &workspaces.Handler{Pool: pool, APILimit: apiRule, GlobalSendRate: svc.sendRate, TrialSendRate: cfg.TrialSendRatePerSec}
+	me := &workspaces.Handler{Pool: pool, APILimit: apiRule, GlobalSendRate: svc.sendRate, TrialSendRate: cfg.TrialSendRatePerSec, BaseURL: cfg.PublicBaseURL}
 	keyH := &keys.Handler{Pool: pool, Passwords: accounts.Passwords{Pool: pool, Admins: svc.admins}}
 	contactH := &contacts.Handler{Pool: pool}
 	campaignH := &campaigns.Handler{Pool: pool}

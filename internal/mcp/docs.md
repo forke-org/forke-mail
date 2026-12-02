@@ -142,11 +142,11 @@ Agent:  Sent. Message ID 5f1c…, status queued.
 
 ## Credits, limits and payments
 
-- Live sends use credits and count towards your daily limit. New projects warm up over 14 days with a growing daily broadcast cap to protect deliverability.
+- Live sends count towards your plan's monthly emails (Hobby 3,000, Indie 20,000, Team 60,000, Business 200,000) and any daily limit. Paid plans keep sending past their allowance as extra emails, up to twice the allowance each month. New projects warm up over 14 days with a growing daily broadcast cap to protect deliverability.
 - Test keys never use credits.
-- When a project is out of credits or over a limit, the API returns an error (often `402`) and agents tell you what happened and where to fix it.
+- When a project reaches its plan's limit or runs out of trial credits, the API returns an error (often `402`) and agents tell you how many emails are left, when the limit resets and where to upgrade.
 - Agents never buy, pay, add credits or enter payment details. Moving credits between projects is marked can't be undone and needs your yes in the chat, as will anything involving money.
-- `get_account` (or `forke-mail whoami`) shows the plan, credits, limits and warm-up status.
+- `get_account` (or `forke-mail whoami`) shows the plan name, emails used and left this month, the reset date, extra emails, renewal date, limits and warm-up status, plus `billing.manage_url` for the Billing page.
 
 ## Test mode and live mode
 

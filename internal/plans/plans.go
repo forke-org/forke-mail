@@ -153,7 +153,7 @@ var catalog = map[string]Spec{
 	// Legacy plan names preserved for existing admin controls and integration tests.
 	PlanPaid: {
 		ID:                     PlanPaid,
-		Name:                   "Paid",
+		Name:                   "Enterprise",
 		Paid:                   true,
 		SelfServe:              false,
 		MonthlyEmails:          0,
