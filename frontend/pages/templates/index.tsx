@@ -29,7 +29,21 @@ export default function Templates() {
   const columns = useMemo<Columns<EmailTemplate>>(() => [
     { accessorKey: 'name', header: 'Template', cell: ({ row }) => <Strong sub={row.original.subject}>{row.original.name}</Strong> },
     { accessorKey: 'kind', header: 'Type', cell: ({ getValue }) => <Badge value={getValue()} /> },
-    { id: 'variables', header: 'Variables', accessorFn: (t) => t.variables.join(', '), cell: ({ row }) => (row.original.variables.length ? <span className="font-mono text-xs text-muted">{row.original.variables.map((v) => `{{${v}}}`).join(' ')}</span> : <span className="text-faint">-</span>) },
+    {
+      id: 'variables',
+      header: 'Variables',
+      accessorFn: (t) => t.variables.join(', '),
+      cell: ({ row }) => {
+        const vars = row.original.variables;
+        if (!vars.length) return <span className="text-faint">-</span>;
+        const text = vars.map((v) => `{{${v}}}`).join(' ');
+        return (
+          <span title={text} className="block max-w-[10rem] truncate font-mono text-xs text-muted md:max-w-[14rem] xl:max-w-[18rem]">
+            {text}
+          </span>
+        );
+      },
+    },
     { accessorKey: 'updated_at', header: 'Updated', cell: ({ getValue }) => <span className="text-muted">{formatDate(getValue())}</span> },
   ], []);
   return (
