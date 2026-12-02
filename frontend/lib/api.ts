@@ -138,6 +138,7 @@ const messages: Record<string, string> = {
   email_addon_requires_subscription: 'An active paid subscription is required to buy extra emails.',
   email_addon_period_ending: 'The current sending window is ending. Try again after it resets.',
   email_addon_payment_pending: 'An extra-email payment is already open. Complete it or wait for it to expire.',
+  team_member_limit: 'All seats on this plan are reserved. Remove a teammate, cancel a pending invitation, or upgrade.',
   email_addon_limit: 'That purchase exceeds the remaining extra-email allowance for this month.',
   plan_monthly_limit_reached: 'You have reached this month\'s email limit for your plan. Buy extra emails if eligible, upgrade, or wait for your allowance to reset.',
   contact_limit_reached: 'Your workspace has reached the contact limit for its current plan. Upgrade to add more contacts.',

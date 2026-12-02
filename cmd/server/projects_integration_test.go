@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"forkemail/internal/accounts"
@@ -93,7 +94,12 @@ func TestProjectsCreateSwitchAndShare(t *testing.T) {
 		otherUser, err = accounts.CreateUser(context.Background(), tx, other, "Other", otherEmail, "long-enough-password")
 		return err
 	})
-	if w := f.request("POST", "/api/team/invites", `{"email":"`+otherEmail+`","role":"admin"}`, ""); w.Code != 201 {
+	invite := `{"email":"` + otherEmail + `","role":"admin"}`
+	if w := f.request("POST", "/api/team/invites", invite, ""); w.Code != 409 || !strings.Contains(w.Body.String(), "team_member_limit") {
+		t.Fatalf("invite without an available seat %d %s", w.Code, w.Body)
+	}
+	dbtest.Exec(t, pool, `UPDATE workspaces SET plan = 'starter' WHERE id = $1`, f.ws)
+	if w := f.request("POST", "/api/team/invites", invite, ""); w.Code != 201 {
 		t.Fatalf("add existing %d %s", w.Code, w.Body)
 	}
 	if got := dbtest.QueryString(t, pool, `SELECT COUNT(*)::text FROM workspace_members WHERE user_id = $1`, otherUser); got != "2" {

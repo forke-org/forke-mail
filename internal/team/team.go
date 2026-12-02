@@ -22,6 +22,7 @@ import (
 	"forkemail/internal/auth"
 	"forkemail/internal/contacts"
 	"forkemail/internal/httpx"
+	"forkemail/internal/plans"
 	"forkemail/internal/transactional"
 
 	"github.com/jackc/pgx/v5"
@@ -114,7 +115,35 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"members": members, "invites": invites, "managed_by_forke": managed})
+	var plan string
+	if err := h.Pool.QueryRow(r.Context(), `SELECT plan FROM workspaces WHERE id = $1`, id.WorkspaceID).Scan(&plan); err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"members": members, "invites": invites, "managed_by_forke": managed, "max_members": plans.For(plan).MaxTeamMembers})
+}
+
+var errTeamLimit = errors.New("team_member_limit")
+
+func lockTeam(ctx context.Context, tx pgx.Tx, ws string) (int, error) {
+	var plan string
+	err := tx.QueryRow(ctx, `SELECT plan FROM workspaces WHERE id = $1 FOR UPDATE`, ws).Scan(&plan)
+	return plans.For(plan).MaxTeamMembers, err
+}
+
+func checkSeats(ctx context.Context, tx pgx.Tx, ws string, limit int, email string, includeInvites bool) error {
+	if limit == 0 {
+		return nil
+	}
+	var count int
+	err := tx.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM workspace_members WHERE workspace_id = $1) +
+			(SELECT count(*) FROM team_invites WHERE workspace_id = $1 AND $3 AND expires_at > now() AND lower(email) <> $2)
+	`, ws, email, includeInvites).Scan(&count)
+	if err == nil && count >= limit {
+		return errTeamLimit
+	}
+	return err
 }
 
 func (h *Handler) InviteMember(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +193,15 @@ func (h *Handler) InviteMember(w http.ResponseWriter, r *http.Request) {
 	token, hash := newToken()
 	var invite Invite
 	var workspace, inviter string
-	err = h.Pool.QueryRow(r.Context(), `
+	err = pgx.BeginFunc(r.Context(), h.Pool, func(tx pgx.Tx) error {
+		limit, err := lockTeam(r.Context(), tx, id.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		if err := checkSeats(r.Context(), tx, id.WorkspaceID, limit, email, true); err != nil {
+			return err
+		}
+		return tx.QueryRow(r.Context(), `
 		WITH ins AS (
 			INSERT INTO team_invites (workspace_id, email, role, token_hash, invited_by, expires_at)
 			VALUES ($1, $2, $3, $4, NULLIF($5, '')::uuid, now() + interval '7 days')
@@ -174,7 +211,12 @@ func (h *Handler) InviteMember(w http.ResponseWriter, r *http.Request) {
 		)
 		SELECT ins.*, w.name, COALESCE((SELECT name FROM users WHERE id = NULLIF($5, '')::uuid), w.name)
 		FROM ins, workspaces w WHERE w.id = $1`, id.WorkspaceID, email, body.Role, hash, id.UserID).
-		Scan(&invite.ID, &invite.Email, &invite.Role, &invite.ExpiresAt, &invite.CreatedAt, &workspace, &inviter)
+			Scan(&invite.ID, &invite.Email, &invite.Role, &invite.ExpiresAt, &invite.CreatedAt, &workspace, &inviter)
+	})
+	if errors.Is(err, errTeamLimit) {
+		httpx.Error(w, http.StatusConflict, "team_member_limit")
+		return
+	}
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
@@ -207,10 +249,26 @@ func (h *Handler) send(ctx context.Context, inv Invite, token, workspace, invite
 func (h *Handler) addExisting(w http.ResponseWriter, r *http.Request, userID, email, role string) {
 	id := auth.FromContext(r.Context())
 	var workspace, inviter string
-	err := h.Pool.QueryRow(r.Context(), `
+	err := pgx.BeginFunc(r.Context(), h.Pool, func(tx pgx.Tx) error {
+		limit, err := lockTeam(r.Context(), tx, id.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		if err := checkSeats(r.Context(), tx, id.WorkspaceID, limit, email, true); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.Context(), `DELETE FROM team_invites WHERE workspace_id = $1 AND lower(email) = $2`, id.WorkspaceID, email); err != nil {
+			return err
+		}
+		return tx.QueryRow(r.Context(), `
 		WITH ins AS (INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3) RETURNING workspace_id)
 		SELECT w.name, COALESCE((SELECT name FROM users WHERE id = NULLIF($4, '')::uuid), w.name) FROM ins JOIN workspaces w ON w.id = ins.workspace_id`,
-		id.WorkspaceID, userID, role, id.UserID).Scan(&workspace, &inviter)
+			id.WorkspaceID, userID, role, id.UserID).Scan(&workspace, &inviter)
+	})
+	if errors.Is(err, errTeamLimit) {
+		httpx.Error(w, http.StatusConflict, "team_member_limit")
+		return
+	}
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return

@@ -20,7 +20,7 @@ import { Badge, Button, Callout, Card, Field, FormError, Input, Loading, Select 
 
 interface Member { id: string; name: string; email: string; username: string | null; role: 'super_admin' | 'admin'; you: boolean; created_at: string }
 interface Invite { id: string; email: string; role: 'super_admin' | 'admin'; expires_at: string; created_at: string }
-interface Team { members: Member[]; invites: Invite[]; managed_by_forke: boolean }
+interface Team { members: Member[]; invites: Invite[]; managed_by_forke: boolean; max_members: number }
 
 function InviteModal({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
   const toast = useToast();
@@ -67,8 +67,10 @@ export default function TeamSettings() {
   const [state, reload] = useLoad(() => api<Team>('GET', '/api/team'), []);
   const [inviting, setInviting] = useState(false);
   if (!state.data) return state.error ? <FormError>{state.error}</FormError> : <Loading />;
-  const { members, invites, managed_by_forke: managed } = state.data;
+  const { members, invites, managed_by_forke: managed, max_members: maxMembers } = state.data;
   const canInvite = superAdmin && !managed;
+  const seatsUsed = members.length + invites.length;
+  const seatsFull = maxMembers > 0 && seatsUsed >= maxMembers;
 
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); toast(ok, 'success'); reload(); } catch (err) { toast(describeError(err), 'error'); }
@@ -79,8 +81,8 @@ export default function TeamSettings() {
       {managed ? (
         <Callout tone="accent" title="This is Forke's own team">Everyone with a Forke super admin or admin account is a member automatically. Manage people from the Forke admin panel.</Callout>
       ) : null}
-      <Card title="Team members" icon={Users} description={`${members.length} ${members.length === 1 ? 'person' : 'people'} in this workspace.`}
-        actions={canInvite ? <Button size="sm" variant="primary" icon={MailPlus} onClick={() => setInviting(true)}>Invite</Button> : null}>
+      <Card title="Team members" icon={Users} description={maxMembers > 0 ? `${seatsUsed} of ${maxMembers} seats reserved, including pending invitations.` : `${members.length} members in this workspace.`}
+        actions={canInvite ? <Button disabled={seatsFull} size="sm" variant="primary" icon={MailPlus} onClick={() => setInviting(true)}>Invite</Button> : null}>
         <div className="divide-y divide-line">
           {members.map((m) => (
             <div key={m.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">

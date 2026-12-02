@@ -19,11 +19,11 @@ import { number } from '../lib/format';
 import type { PlanSpec } from '../lib/types';
 
 const fallbackPlans: PlanSpec[] = [
-  { id: 'free', name: 'Hobby', paid: false, self_serve: true, monthly_emails: 3000, daily_limit: 100, max_contacts: 1000, max_domains: 3, max_webhooks: 1, retention_days: 30, overage_allowed: false, overage_usd_per_1k_cents: 0, overage_inr_per_1k_paise: 0, dedicated_ip_eligible: false, dedicated_ip_included: false, monthly_usd_cents: 0, yearly_usd_cents: 0, monthly_inr_base_paise: 0, yearly_inr_base_paise: 0, dedicated_ip_usd_cents: 0, dedicated_ip_inr_base_paise: 0 },
-  { id: 'starter', name: 'Indie', paid: true, self_serve: true, monthly_emails: 20000, daily_limit: 0, max_contacts: 5000, max_domains: 5, max_webhooks: 3, retention_days: 30, overage_allowed: true, overage_usd_per_1k_cents: 70, overage_inr_per_1k_paise: 7000, monthly_usd_cents: 700, yearly_usd_cents: 7000, monthly_inr_base_paise: 70000, yearly_inr_base_paise: 700000, dedicated_ip_eligible: false, dedicated_ip_included: false, dedicated_ip_usd_cents: 0, dedicated_ip_inr_base_paise: 0 },
-  { id: 'pro', name: 'Team', paid: true, self_serve: true, monthly_emails: 60000, daily_limit: 0, max_contacts: 15000, max_domains: 20, max_webhooks: 10, retention_days: 60, overage_allowed: true, overage_usd_per_1k_cents: 70, overage_inr_per_1k_paise: 7000, monthly_usd_cents: 1500, yearly_usd_cents: 15000, monthly_inr_base_paise: 150000, yearly_inr_base_paise: 1500000, dedicated_ip_eligible: false, dedicated_ip_included: false, dedicated_ip_usd_cents: 0, dedicated_ip_inr_base_paise: 0 },
-  { id: 'scale', name: 'Business', paid: true, self_serve: true, monthly_emails: 200000, daily_limit: 0, max_contacts: 75000, max_domains: 1000, max_webhooks: 20, retention_days: 90, overage_allowed: true, overage_usd_per_1k_cents: 70, overage_inr_per_1k_paise: 7000, dedicated_ip_eligible: true, dedicated_ip_included: false, monthly_usd_cents: 7500, yearly_usd_cents: 75000, monthly_inr_base_paise: 750000, yearly_inr_base_paise: 7500000, dedicated_ip_usd_cents: 3000, dedicated_ip_inr_base_paise: 300000 },
-  { id: 'enterprise', name: 'Enterprise', paid: true, self_serve: false, monthly_emails: 0, daily_limit: 0, max_contacts: 0, max_domains: 0, max_webhooks: 0, retention_days: 90, overage_allowed: true, overage_usd_per_1k_cents: 70, overage_inr_per_1k_paise: 7000, dedicated_ip_eligible: true, dedicated_ip_included: true, monthly_usd_cents: 0, yearly_usd_cents: 0, monthly_inr_base_paise: 0, yearly_inr_base_paise: 0, dedicated_ip_usd_cents: 0, dedicated_ip_inr_base_paise: 0 },
+  { id: 'free', name: 'Hobby', paid: false, self_serve: true, monthly_emails: 3000, daily_limit: 100, max_team_members: 1, max_contacts: 1000, max_domains: 3, max_webhooks: 1, retention_days: 30, overage_allowed: false, overage_usd_per_1k_cents: 0, overage_inr_per_1k_paise: 0, dedicated_ip_eligible: false, dedicated_ip_included: false, monthly_usd_cents: 0, yearly_usd_cents: 0, monthly_inr_base_paise: 0, yearly_inr_base_paise: 0, dedicated_ip_usd_cents: 0, dedicated_ip_inr_base_paise: 0 },
+  { id: 'starter', name: 'Indie', paid: true, self_serve: true, monthly_emails: 20000, daily_limit: 0, max_team_members: 2, max_contacts: 5000, max_domains: 5, max_webhooks: 3, retention_days: 30, overage_allowed: true, overage_usd_per_1k_cents: 70, overage_inr_per_1k_paise: 7000, monthly_usd_cents: 700, yearly_usd_cents: 7000, monthly_inr_base_paise: 70000, yearly_inr_base_paise: 700000, dedicated_ip_eligible: false, dedicated_ip_included: false, dedicated_ip_usd_cents: 0, dedicated_ip_inr_base_paise: 0 },
+  { id: 'pro', name: 'Team', paid: true, self_serve: true, monthly_emails: 60000, daily_limit: 0, max_team_members: 5, max_contacts: 15000, max_domains: 20, max_webhooks: 10, retention_days: 60, overage_allowed: true, overage_usd_per_1k_cents: 70, overage_inr_per_1k_paise: 7000, monthly_usd_cents: 1500, yearly_usd_cents: 15000, monthly_inr_base_paise: 150000, yearly_inr_base_paise: 1500000, dedicated_ip_eligible: false, dedicated_ip_included: false, dedicated_ip_usd_cents: 0, dedicated_ip_inr_base_paise: 0 },
+  { id: 'scale', name: 'Business', paid: true, self_serve: true, monthly_emails: 200000, daily_limit: 0, max_team_members: 100, max_contacts: 75000, max_domains: 1000, max_webhooks: 20, retention_days: 90, overage_allowed: true, overage_usd_per_1k_cents: 70, overage_inr_per_1k_paise: 7000, dedicated_ip_eligible: true, dedicated_ip_included: false, monthly_usd_cents: 7500, yearly_usd_cents: 75000, monthly_inr_base_paise: 750000, yearly_inr_base_paise: 7500000, dedicated_ip_usd_cents: 3000, dedicated_ip_inr_base_paise: 300000 },
+  { id: 'enterprise', name: 'Enterprise', paid: true, self_serve: false, monthly_emails: 0, daily_limit: 0, max_team_members: 0, max_contacts: 0, max_domains: 0, max_webhooks: 0, retention_days: 90, overage_allowed: true, overage_usd_per_1k_cents: 70, overage_inr_per_1k_paise: 7000, dedicated_ip_eligible: true, dedicated_ip_included: true, monthly_usd_cents: 0, yearly_usd_cents: 0, monthly_inr_base_paise: 0, yearly_inr_base_paise: 0, dedicated_ip_usd_cents: 0, dedicated_ip_inr_base_paise: 0 },
 ];
 
 export default function Pricing() {
@@ -135,13 +135,14 @@ export default function Pricing() {
                   </p>
                   <ul className="mt-5 flex flex-col gap-2 border-t border-line pt-4 text-xs text-ink-2">
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{number(p.monthly_emails)} emails / month</li>
+                    <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{p.max_team_members === 1 ? 'Owner only' : p.max_team_members > 1 ? `${number(p.max_team_members)} team seats including owner` : 'Custom team seats'}</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{p.daily_limit > 0 ? `${number(p.daily_limit)} / day limit` : 'No daily limit'}</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{number(p.max_contacts)} contacts</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{number(p.max_domains)} sending domains</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{number(p.max_webhooks)} webhook endpoint{p.max_webhooks === 1 ? '' : 's'}</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{p.retention_days}-day data retention</li>
                     {p.self_serve && p.overage_allowed ? (
-                      <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />Prepaid extras (up to 20%): {currency === 'INR' ? '₹70' : '$0.70'} / 1,000</li>
+                      <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" /><span>Up to {number(p.monthly_emails / 5)} prepaid extras at <span className="whitespace-nowrap">{currency === 'INR' ? '₹70' : '$0.70'}/1,000</span></span></li>
                     ) : null}
                     {p.dedicated_ip_eligible ? (
                       <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />Dedicated IP: {currency === 'INR' ? inrWithTax('₹3,000/mo') : '$30/mo'}</li>
@@ -162,7 +163,7 @@ export default function Pricing() {
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-dashed border-line bg-surface p-5 text-sm">
           <div>
             <span className="font-semibold">Enterprise</span>
-            <span className="text-muted"> · Custom volume, dedicated IPs included, custom retention and tailored agreement.</span>
+            <span className="text-muted"> · Custom volume and team seats, dedicated IPs included, custom retention and tailored agreement.</span>
           </div>
           <a href="mailto:support@forke.space" className="font-medium text-accent-ink hover:underline">support@forke.space</a>
         </div>
