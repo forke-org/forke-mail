@@ -141,7 +141,11 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		resp.Quota.DailyLimit = spec.DailyLimit
 	}
 	resp.Quota.PlanMonthlyLimit = spec.MonthlyEmails
-	resp.Quota.PlanMonthlyCeiling = spec.MonthlyCeiling()
+	resp.Quota.PlanMonthlyCeiling, err = MonthlyAllowance(r.Context(), h.Pool, id.WorkspaceID, spec)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
 	resp.Workspace.PlanName = spec.Name
 	resp.Workspace.PlanTrial = resp.Workspace.Plan == plans.PlanPro && resp.Billing.TrialEndsAt != nil
 	_, overageUSD, _, _ := plans.OverageCharge(resp.Workspace.Plan, plans.CurrencyUSD, 1000)

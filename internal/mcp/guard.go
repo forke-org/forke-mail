@@ -42,6 +42,7 @@ const idPart = `[^/]+`
 var rules = []rule{
 	r("*", `/api/auth/.*`, Blocked),
 	r("*", `/api/platform/.*`, Blocked),
+	r("POST", `/api/billing/email-addons`, Blocked),
 	r("POST", `/api/account/password`, Blocked),
 	r("POST", `/api/emails/`+idPart+`/send`, Serious),
 	r("POST", `/api/forke-mail/broadcasts/`+idPart+`/send`, Serious),

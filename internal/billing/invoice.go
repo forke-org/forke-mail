@@ -101,6 +101,9 @@ func (h *Handler) InvoicePDF(w http.ResponseWriter, r *http.Request) {
 	case "overage":
 		units, _, _, _ := plans.OverageCharge(plan, currency, extra)
 		key := ""
+		if periodStart != nil {
+			key = periodStart.UTC().Format("2006-01")
+		}
 		if periodKey != nil {
 			key = *periodKey
 		}

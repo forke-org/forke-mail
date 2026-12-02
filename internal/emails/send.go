@@ -138,12 +138,16 @@ func Launch(ctx context.Context, tx pgx.Tx, ws, id string) (int64, error) {
 		return 0, &quotaError{remaining: remaining, required: n}
 	}
 	spec := plans.For(plan)
-	if plan != plans.PlanTrial && !spec.OverageAllowed && spec.MonthlyEmails > 0 {
+	if plan != plans.PlanTrial && spec.MonthlyEmails > 0 {
 		used, err := workspaces.WorkspaceMonthlyUsage(ctx, tx, ws)
 		if err != nil {
 			return 0, err
 		}
-		if rem := max(int64(spec.MonthlyEmails)-used, 0); n > rem {
+		allowance, err := workspaces.MonthlyAllowance(ctx, tx, ws, spec)
+		if err != nil {
+			return 0, err
+		}
+		if rem := max(int64(allowance)-used, 0); n > rem {
 			return 0, &planMonthlyError{remaining: rem, required: n}
 		}
 	}

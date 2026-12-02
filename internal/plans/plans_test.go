@@ -50,7 +50,7 @@ func TestOverageCharge(t *testing.T) {
 }
 
 func TestMonthlyCeiling(t *testing.T) {
-	cases := map[string]int{PlanFree: 3000, PlanStarter: 40000, PlanPro: 120000, PlanScale: 400000}
+	cases := map[string]int{PlanFree: 3000, PlanStarter: 24000, PlanPro: 72000, PlanScale: 240000}
 	for plan, want := range cases {
 		if got := For(plan).MonthlyCeiling(); got != want {
 			t.Errorf("%s ceiling = %d, want %d", plan, got, want)

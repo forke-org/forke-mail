@@ -153,7 +153,7 @@ func explain(e *apiError) string {
 		msg += " " + h
 	}
 	if e.status == http.StatusPaymentRequired || strings.Contains(e.code, "quota") || strings.Contains(e.code, "credit") || strings.Contains(e.code, "limit") {
-		msg += " This project has used its plan's emails for now (or its trial credits). Tell the user: get_account shows quota.remaining_this_month and quota.resets_on, and they can upgrade at billing.manage_url. Never try to pay, upgrade or add credits yourself."
+		msg += " This project has used its plan's emails for now (or its trial credits). Tell the user: get_account shows quota.remaining_this_month and quota.resets_on, and they can buy extra emails if eligible or upgrade at billing.manage_url. Never try to pay, upgrade or add credits yourself."
 	}
 	if e.status == http.StatusTooManyRequests {
 		msg += " Slow down and retry shortly."

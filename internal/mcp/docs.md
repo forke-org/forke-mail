@@ -142,7 +142,7 @@ Agent:  Sent. Message ID 5f1c…, status queued.
 
 ## Credits, limits and payments
 
-- Live sends count towards your plan's monthly emails (Hobby 3,000, Indie 20,000, Team 60,000, Business 200,000) and any daily limit. Paid plans keep sending past their allowance as extra emails, up to twice the allowance each month. New projects warm up over 14 days with a growing daily broadcast cap to protect deliverability.
+- Live sends count towards your plan's monthly emails (Hobby 3,000, Indie 20,000, Team 60,000, Business 200,000) and any daily limit. Indie, Team and Business can prepay for up to 20% more emails in Billing. Extra emails expire at the next monthly reset. New projects warm up over 14 days with a growing daily broadcast cap to protect deliverability.
 - Test keys never use credits.
 - When a project reaches its plan's limit or runs out of trial credits, the API returns an error (often `402`) and agents tell you how many emails are left, when the limit resets and where to upgrade.
 - Agents never buy, pay, add credits or enter payment details. Moving credits between projects is marked can't be undone and needs your yes in the chat, as will anything involving money.

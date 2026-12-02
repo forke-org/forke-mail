@@ -50,6 +50,7 @@ export default function BillingSettings() {
   const [country, setCountry] = useState('');
   const [gstin, setGstin] = useState('');
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
+  const [addonBlocks, setAddonBlocks] = useState(1);
   const [savingTax, setSavingTax] = useState(false);
   const [error, setError] = useState('');
   const [review, setReview] = useState<{ session: CheckoutSession; onPaid: (resp: RazorpayResponse) => Promise<void> } | null>(null);
@@ -72,6 +73,28 @@ export default function BillingSettings() {
   if (!state.data) return <Loading />;
 
   const d = state.data;
+  const addon = d.email_addons;
+  const addonBlocksLeft = Math.max(0, Math.floor((addon.max_emails - addon.purchased) / 1000));
+  const selectedBlocks = Math.min(addonBlocks, addonBlocksLeft);
+  const nextPlan = [...d.plans]
+    .filter((p) => p.paid && p.self_serve && p.monthly_emails > d.plan_spec.monthly_emails)
+    .sort((a, b) => a.monthly_emails - b.monthly_emails)[0];
+  const nextPlanTotal = nextPlan ? planAmount(nextPlan, 'monthly', d.billing_currency).total : 0;
+  const currentMonthly = planAmount(d.plan_spec, 'monthly', d.billing_currency).total;
+
+  const buyAddon = async () => {
+    setBusyPlan('email-addon');
+    setError('');
+    try {
+      const purchase = await api<{ checkout_url: string }>('POST', '/api/billing/email-addons', { blocks: selectedBlocks });
+      window.location.assign(purchase.checkout_url);
+    } catch (err) {
+      setError(describeError(err));
+      setBusyPlan(null);
+      reload();
+    }
+  };
+
   const inTrial = d.plan === 'pro' && Boolean(d.trial_ends_at) && !d.has_subscription;
   const trialDays = daysLeft(d.trial_ends_at);
   const currencyReady = currency === 'INR' ? d.razorpay.inr_ready : d.razorpay.usd_ready;
@@ -237,7 +260,7 @@ export default function BillingSettings() {
             {d.usage.monthly_limit > 0 ? <Meter value={Math.min(d.usage.sent_this_month, d.usage.monthly_limit)} max={d.usage.monthly_limit} /> : null}
             {d.usage.extra_emails > 0 ? (
               <div className="mt-2 text-xs text-accent-ink">
-                +{number(d.usage.extra_emails)} extra ({formatMoney(d.usage.overage_total_minor, d.billing_currency)} est.)
+                {number(d.usage.extra_emails)} extra emails used
               </div>
             ) : null}
           </div>
@@ -266,7 +289,7 @@ export default function BillingSettings() {
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <span className="text-xs text-muted">
               {d.current_period_end ? `Current period ends ${formatDate(d.current_period_end)}. ` : ''}
-              {d.plan_spec.overage_allowed ? `Extra emails beyond your allowance are billed with your next renewal ($0.70 / ${inrWithTax('₹70')} per 1,000), up to twice your allowance.` : 'The Hobby plan pauses at 3,000 emails/month or 100/day.'}
+              {addon.max_emails > 0 ? 'Buy extra emails in Billing when you need more than your included allowance.' : d.plan === 'free' ? 'The Hobby plan pauses at 3,000 emails/month or 100/day.' : ''}
             </span>
             <Button size="sm" onClick={cancelSub} loading={busyPlan === 'cancel'}>
               {inTrial ? 'End Team trial early' : 'Cancel at period end'}
@@ -366,8 +389,8 @@ export default function BillingSettings() {
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{number(p.max_domains)} sending domains</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{number(p.max_webhooks)} webhook endpoint{p.max_webhooks === 1 ? '' : 's'}</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{p.retention_days}-day data retention</li>
-                    {p.overage_allowed ? (
-                      <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />Extra: {currency === 'INR' ? '₹70' : '$0.70'} / 1,000</li>
+                    {p.self_serve && p.overage_allowed ? (
+                      <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />Prepaid extras (up to 20%): {currency === 'INR' ? '₹70' : '$0.70'} / 1,000</li>
                     ) : null}
                   </ul>
                 </div>
@@ -452,6 +475,38 @@ export default function BillingSettings() {
       </Card>
 
       <FormError>{error}</FormError>
+
+      {(addon.enabled || addon.checkout_url || addon.purchased > 0) ? (
+        <Card title="Extra emails" icon={CreditCard} description="Prepaid in blocks of 1,000, up to 20% of your plan’s monthly allowance.">
+          <DefinitionRow label="Purchased this month">{number(addon.purchased)} of {number(addon.max_emails)}</DefinitionRow>
+          <DefinitionRow label="Expires">{new Date(addon.expires_at).toISOString().slice(0, 10)} at 00:00 UTC</DefinitionRow>
+          {addon.checkout_url ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <ButtonLink href={addon.checkout_url} variant="primary" className="h-9">Continue to Razorpay</ButtonLink>
+              <Button className="h-9" onClick={reload}>Check payment</Button>
+            </div>
+          ) : addon.enabled && canManage && addonBlocksLeft > 0 ? (
+            <>
+              <div className="mt-4 flex flex-wrap items-end gap-3">
+                <Field label="Extra emails">
+                  <select className="h-9 rounded-md border border-line bg-surface px-3 text-sm text-ink" value={selectedBlocks} onChange={(e) => setAddonBlocks(Number(e.target.value))}>
+                    {Array.from({ length: addonBlocksLeft }, (_, i) => i + 1).map((blocks) => (
+                      <option key={blocks} value={blocks}>{number(blocks * 1000)}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Button className="h-9" variant="primary" onClick={buyAddon} loading={busyPlan === 'email-addon'} disabled={Boolean(busyPlan)}>
+                  Pay {formatMoney(selectedBlocks * addon.price_per_block, d.billing_currency)}
+                </Button>
+              </div>
+              <p className="mt-2 text-xs text-muted">Extra emails are available after payment and expire at the monthly reset. An active paid plan is required to use them.</p>
+              {nextPlan && d.billing_cycle === 'monthly' && nextPlanTotal < currentMonthly + selectedBlocks * addon.price_per_block ? (
+                <p className="mt-2 text-xs text-muted">{nextPlan.name} includes {number(nextPlan.monthly_emails)} emails for {formatMoney(nextPlanTotal, d.billing_currency)}/mo. Switching plans starts a new billing period.</p>
+              ) : null}
+            </>
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card title="Invoices" icon={Receipt} flush={d.invoices.length > 0}>
         {d.invoices.length === 0 ? (

@@ -128,10 +128,14 @@ export interface BillingState {
     max_webhooks: number;
     retention_days: number;
     extra_emails: number;
-    overage_units: number;
-    overage_base_minor: number;
-    overage_gst_minor: number;
-    overage_total_minor: number;
+  };
+  email_addons: {
+    enabled: boolean;
+    purchased: number;
+    max_emails: number;
+    price_per_block: number;
+    expires_at: string;
+    checkout_url: string;
   };
   razorpay: {
     enabled: boolean;

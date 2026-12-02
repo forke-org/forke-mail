@@ -162,7 +162,7 @@ func reject(err error) error {
 		return smtpError(550, smtp.EnhancedCode{5, 1, 1}, "Recipient is on the suppression list")
 	case "workspace_sending_paused", "workspace_inactive":
 		return smtpError(554, smtp.EnhancedCode{5, 7, 1}, "Sending is paused for this project")
-	case "trial_quota_exceeded", "daily_limit_reached", "monthly_limit_reached":
+	case "trial_quota_exceeded", "daily_limit_reached", "monthly_limit_reached", "plan_monthly_limit_reached":
 		return smtpError(452, smtp.EnhancedCode{4, 2, 2}, "Sending limit reached")
 	}
 	if strings.HasPrefix(code, "invalid_") || code == "body_too_large" {

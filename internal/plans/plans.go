@@ -230,16 +230,15 @@ func GSTRate() int {
 }
 
 // Price computes base, GST, and total minor units (cents or paise) for a plan, cycle, and currency.
-const MaxOverageMultiple = 2
-
-func (s Spec) MonthlyCeiling() int {
-	if s.MonthlyEmails <= 0 {
+func (s Spec) MaxAddonEmails() int {
+	if !s.SelfServe || !s.OverageAllowed {
 		return 0
 	}
-	if s.OverageAllowed {
-		return s.MonthlyEmails * MaxOverageMultiple
-	}
-	return s.MonthlyEmails
+	return s.MonthlyEmails / 5 / 1000 * 1000
+}
+
+func (s Spec) MonthlyCeiling() int {
+	return s.MonthlyEmails + s.MaxAddonEmails()
 }
 
 func Price(plan, cycle, currency string) (base, gst, total int) {

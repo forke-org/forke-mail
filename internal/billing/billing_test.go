@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"forkemail/internal/auth"
 	"forkemail/internal/config"
@@ -93,18 +92,12 @@ func TestWebhookIdempotencyAndActivation(t *testing.T) {
 	}
 }
 
-func TestTrialExpiryAndOverageBilling(t *testing.T) {
+func TestTrialExpiry(t *testing.T) {
 	plans.ChargeIndiaGST = true
 	defer func() { plans.ChargeIndiaGST = false }()
 	pool := dbtest.Pool(t)
 	wsTrial := dbtest.Workspace(t, pool, "pro", 0)
 	dbtest.Exec(t, pool, `UPDATE workspaces SET trial_ends_at = now() - interval '1 hour' WHERE id = $1`, wsTrial)
-
-	wsScale := dbtest.Workspace(t, pool, "scale", 0)
-	dbtest.Exec(t, pool, `UPDATE workspaces SET billing_currency = 'INR' WHERE id = $1`, wsScale)
-	now := time.Now().UTC()
-	prev := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 5)
-	dbtest.Exec(t, pool, `INSERT INTO usage_daily (workspace_id, date, sent_count) VALUES ($1, $2::date, 202500)`, wsScale, prev.Format("2006-01-02"))
 
 	runner := Runner{Pool: pool}
 	if err := runner.ExpireTrials(context.Background()); err != nil {
@@ -112,13 +105,6 @@ func TestTrialExpiryAndOverageBilling(t *testing.T) {
 	}
 	if got := dbtest.QueryString(t, pool, `SELECT plan || ':' || daily_limit::text FROM workspaces WHERE id = $1`, wsTrial); got != "free:100" {
 		t.Fatalf("expired trial state = %s", got)
-	}
-	if err := runner.BillPreviousMonthOverages(context.Background(), now); err != nil {
-		t.Fatal(err)
-	}
-	// 2,500 extra emails = 3 units * Rs 70 = Rs 210 + 18% GST = Rs 247.80 (24780 paise)
-	if got := dbtest.QueryString(t, pool, `SELECT extra_emails::text || ':' || total_amount_minor::text FROM billing_invoices WHERE workspace_id = $1 AND kind = 'overage'`, wsScale); got != "2500:24780" {
-		t.Fatalf("overage invoice = %s", got)
 	}
 	if got := plans.For(plans.PlanScale).MaxWebhooks; got != 20 {
 		t.Fatalf("scale max webhooks = %d", got)
@@ -145,9 +131,6 @@ func (m *mockClient) FetchSubscription(_ context.Context, _ string) (Subscriptio
 }
 func (m *mockClient) CancelSubscription(_ context.Context, subID string, _ bool) (Subscription, error) {
 	return Subscription{ID: subID, Status: "cancelled"}, nil
-}
-func (m *mockClient) CreateAddon(_ context.Context, _, _ string, _ int, _, _ string) (string, error) {
-	return "ao_mock_1", nil
 }
 
 func TestSubscribeAndVerifyHandler(t *testing.T) {

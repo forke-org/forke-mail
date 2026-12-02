@@ -60,7 +60,11 @@ func Reserve(ctx context.Context, pool beginner, workspaceID string) (Reservatio
 			if err != nil {
 				return err
 			}
-			if used >= int64(spec.MonthlyCeiling()) {
+			allowance, err := MonthlyAllowance(ctx, tx, workspaceID, spec)
+			if err != nil {
+				return err
+			}
+			if used >= int64(allowance) {
 				return ErrPlanMonthlyLimitReached
 			}
 		}
