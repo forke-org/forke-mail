@@ -86,6 +86,7 @@ type meBilling struct {
 	CurrentPeriodEnd   *time.Time `json:"current_period_end"`
 	CancelAtPeriodEnd  bool       `json:"cancel_at_period_end"`
 	DedicatedIP        bool       `json:"dedicated_ip"`
+	MaxTeamMembers     int        `json:"max_team_members"`
 	MaxContacts        int        `json:"max_contacts"`
 	MaxDomains         int        `json:"max_domains"`
 	MaxWebhooks        int        `json:"max_webhooks"`
@@ -152,6 +153,7 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	_, overageINR, _, _ := plans.OverageCharge(resp.Workspace.Plan, plans.CurrencyINR, 1000)
 	resp.Billing.OverageUSDPer1k = overageUSD
 	resp.Billing.OverageINRPer1k = overageINR
+	resp.Billing.MaxTeamMembers = spec.MaxTeamMembers
 	resp.Billing.MaxContacts = spec.MaxContacts
 	resp.Billing.MaxDomains = spec.MaxDomains
 	resp.Billing.MaxWebhooks = spec.MaxWebhooks

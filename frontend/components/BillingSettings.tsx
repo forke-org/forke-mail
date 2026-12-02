@@ -384,13 +384,14 @@ export default function BillingSettings() {
 
                   <ul className="mt-4 flex flex-col gap-1.5 border-t border-line pt-3 text-xs text-ink-2">
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{number(p.monthly_emails)} emails / month</li>
+                    <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{p.max_team_members === 1 ? 'Owner only' : p.max_team_members > 1 ? `${number(p.max_team_members)} team seats including owner` : 'Custom team seats'}</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{p.daily_limit > 0 ? `${number(p.daily_limit)} / day cap` : 'No daily limit'}</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{number(p.max_contacts)} contacts</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{number(p.max_domains)} sending domains</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{number(p.max_webhooks)} webhook endpoint{p.max_webhooks === 1 ? '' : 's'}</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />{p.retention_days}-day data retention</li>
                     {p.self_serve && p.overage_allowed ? (
-                      <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" />Prepaid extras (up to 20%): {currency === 'INR' ? '₹70' : '$0.70'} / 1,000</li>
+                      <li className="flex items-center gap-2"><Check className="size-3.5 shrink-0 text-accent" /><span>Up to {number(p.monthly_emails / 5)} prepaid extras at <span className="whitespace-nowrap">{currency === 'INR' ? '₹70' : '$0.70'}/1,000</span></span></li>
                     ) : null}
                   </ul>
                 </div>
@@ -420,7 +421,7 @@ export default function BillingSettings() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-dashed border-line bg-surface-2 px-4 py-3 text-xs">
           <div>
             <span className="font-semibold text-ink">Enterprise</span>
-            <span className="text-muted"> · Custom volume, dedicated IPs, custom retention and SLA.</span>
+            <span className="text-muted"> · Custom volume and team seats, dedicated IPs, custom retention and SLA.</span>
           </div>
           <ButtonLink size="sm" href="mailto:support@forke.space?subject=Forke%20Mail%20Enterprise">Talk to support@forke.space</ButtonLink>
         </div>
@@ -478,7 +479,8 @@ export default function BillingSettings() {
 
       {(addon.enabled || addon.checkout_url || addon.purchased > 0) ? (
         <Card title="Extra emails" icon={CreditCard} description="Prepaid in blocks of 1,000, up to 20% of your plan’s monthly allowance.">
-          <DefinitionRow label="Purchased this month">{number(addon.purchased)} of {number(addon.max_emails)}</DefinitionRow>
+          <DefinitionRow label="Monthly add-on cap">{number(addon.max_emails)} emails</DefinitionRow>
+          <DefinitionRow label="Purchased this month">{number(addon.purchased)} emails</DefinitionRow>
           <DefinitionRow label="Expires">{new Date(addon.expires_at).toISOString().slice(0, 10)} at 00:00 UTC</DefinitionRow>
           {addon.checkout_url ? (
             <div className="mt-4 flex flex-wrap gap-2">
@@ -488,13 +490,19 @@ export default function BillingSettings() {
           ) : addon.enabled && canManage && addonBlocksLeft > 0 ? (
             <>
               <div className="mt-4 flex flex-wrap items-end gap-3">
-                <Field label="Extra emails">
-                  <select className="h-9 rounded-md border border-line bg-surface px-3 text-sm text-ink" value={selectedBlocks} onChange={(e) => setAddonBlocks(Number(e.target.value))}>
-                    {Array.from({ length: addonBlocksLeft }, (_, i) => i + 1).map((blocks) => (
-                      <option key={blocks} value={blocks}>{number(blocks * 1000)}</option>
-                    ))}
-                  </select>
-                </Field>
+                <div className="min-w-48 flex-1">
+                  <label htmlFor="extra-email-quantity" className="flex justify-between gap-3 text-sm font-medium text-ink">
+                    <span>Extra emails</span><span className="tabular-nums">{number(selectedBlocks * 1000)}</span>
+                  </label>
+                  <input id="extra-email-quantity" type="range" min={1} max={addonBlocksLeft} step={1}
+                    value={selectedBlocks} aria-valuetext={`${number(selectedBlocks * 1000)} emails`}
+                    disabled={addonBlocksLeft === 1 || Boolean(busyPlan)}
+                    onChange={(e) => setAddonBlocks(Number(e.target.value))}
+                    className="mt-1 block h-8 w-full accent-accent" />
+                  <div className="flex justify-between gap-3 text-xs tabular-nums text-muted">
+                    <span>1,000</span><span>{number(addonBlocksLeft * 1000)} left to buy</span>
+                  </div>
+                </div>
                 <Button className="h-9" variant="primary" onClick={buyAddon} loading={busyPlan === 'email-addon'} disabled={Boolean(busyPlan)}>
                   Pay {formatMoney(selectedBlocks * addon.price_per_block, d.billing_currency)}
                 </Button>

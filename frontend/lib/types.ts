@@ -48,6 +48,7 @@ export interface Me {
     current_period_end: string | null;
     cancel_at_period_end: boolean;
     dedicated_ip: boolean;
+    max_team_members: number;
     max_contacts: number;
     max_domains: number;
     max_webhooks: number;
@@ -65,6 +66,7 @@ export interface PlanSpec {
   self_serve: boolean;
   monthly_emails: number;
   daily_limit: number;
+  max_team_members: number;
   max_contacts: number;
   max_domains: number;
   max_webhooks: number;

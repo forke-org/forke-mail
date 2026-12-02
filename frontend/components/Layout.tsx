@@ -11,7 +11,7 @@
 import { planLabel, planTone } from '../lib/plans';
 import { AsciiReveal } from 'ascii-reveal';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronsUpDown, LogOut, Menu, Search, Settings, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsUpDown, LogOut, Menu, Search, Settings, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -124,6 +124,7 @@ function AccountMenu({ onNavigate }: { onNavigate: () => void }) {
 function Sidebar({ onNavigate, onSearch }: { onNavigate: () => void; onSearch: () => void }) {
   const router = useRouter();
   const { superAdmin } = useSession();
+  const showingSettings = inSettings(router.pathname);
   return (
     <div className="flex h-full flex-col">
       <div className="relative flex h-14 shrink-0 items-center px-5">
@@ -142,41 +143,45 @@ function Sidebar({ onNavigate, onSearch }: { onNavigate: () => void; onSearch: (
           <Kbd>⌘K</Kbd>
         </button>
       </div>
-      {inSettings(router.pathname) ? <SettingsNav onNavigate={onNavigate} /> : (
-      <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-3">
-        {navGroups.map((group) => {
-          const items = group.items.filter((i) => (!i.superAdmin || superAdmin) && !i.inSettings);
-          if (!items.length) return null;
-          return (
-            <div key={group.label || 'root'} className="mb-4 last:mb-0">
-              {group.label ? <div className="px-2.5 pb-1.5 font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase">{group.label}</div> : null}
-              <div className="flex flex-col gap-px">
-                {items.map((item) => {
-                  const active = isActive(router.pathname, item);
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={onNavigate}
-                      aria-current={active ? 'page' : undefined}
-                      className={clsx(
-                        'group relative flex h-8 items-center gap-2.5 rounded-[6px] px-2.5 text-[13.5px] transition-colors',
-                        active ? 'bg-surface-3 font-medium text-ink' : 'text-ink-2 hover:bg-surface hover:text-ink',
-                      )}
-                    >
-                      {active ? <span className="absolute top-2 bottom-2 -left-3 w-[2px] rounded-r-[2px] bg-accent" /> : null}
-                      <Icon className={clsx('size-4', active ? 'text-accent' : 'text-muted group-hover:text-ink-2')} />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </nav>
-      )}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div className={clsx('absolute inset-0 flex w-[200%] transition-transform duration-200 ease-out motion-reduce:transition-none', showingSettings && '-translate-x-1/2')}>
+          <nav inert={showingSettings} className="no-scrollbar w-1/2 shrink-0 overflow-y-auto px-3 py-3">
+            {navGroups.map((group) => {
+              const items = group.items.filter((i) => (!i.superAdmin || superAdmin) && !i.inSettings);
+              if (!items.length) return null;
+              return (
+                <div key={group.label || 'root'} className="mb-4 last:mb-0">
+                  {group.label ? <div className="px-2.5 pb-1.5 font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase">{group.label}</div> : null}
+                  <div className="flex flex-col gap-px">
+                    {items.map((item) => {
+                      const active = isActive(router.pathname, item);
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={onNavigate}
+                          aria-current={active ? 'page' : undefined}
+                          className={clsx(
+                            'group relative flex h-8 items-center gap-2.5 rounded-[6px] px-2.5 text-[13.5px] transition-colors',
+                            active ? 'bg-surface-3 font-medium text-ink' : 'text-ink-2 hover:bg-surface hover:text-ink',
+                          )}
+                        >
+                          {active ? <span className="absolute top-2 bottom-2 -left-3 w-[2px] rounded-r-[2px] bg-accent" /> : null}
+                          <Icon className={clsx('size-4', active ? 'text-accent' : 'text-muted group-hover:text-ink-2')} />
+                          {item.label}
+                          {item.href === '/settings/' ? <ChevronRight aria-hidden className="ml-auto size-4 text-muted" /> : null}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </nav>
+          <SettingsNav inactive={!showingSettings} onNavigate={onNavigate} />
+        </div>
+      </div>
       <div className="relative flex flex-col gap-4 px-3 pt-4 pb-3">
         <span aria-hidden className="rail-x pointer-events-none absolute inset-x-0 top-0 h-px" />
         <Usage />
@@ -186,22 +191,20 @@ function Sidebar({ onNavigate, onSearch }: { onNavigate: () => void; onSearch: (
   );
 }
 
-function SettingsNav({ onNavigate }: { onNavigate?: () => void }) {
+function SettingsNav({ inactive, onNavigate }: { inactive: boolean; onNavigate?: () => void }) {
   const router = useRouter();
   const current = settingsTab(router.pathname, router.query.tab);
   return (
-    <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-3" aria-label="Settings">
-      <div className="relative mb-2 flex h-8 items-center justify-center">
-        <Link
-          href="/"
-          onClick={onNavigate}
-          aria-label="Back to main menu"
-          className="absolute left-0 grid size-8 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface hover:text-ink"
-        >
-          <ChevronLeft className="size-4" />
-        </Link>
-        <span className="text-[13.5px] font-medium text-ink">Settings</span>
-      </div>
+    <nav inert={inactive} className="no-scrollbar w-1/2 shrink-0 overflow-y-auto px-3 py-3" aria-label="Settings">
+      <Link
+        href="/"
+        onClick={onNavigate}
+        aria-label="Settings, back to main menu"
+        className="relative mb-2 flex h-8 w-full items-center justify-center rounded-[6px] bg-surface text-[13.5px] font-medium text-ink transition-colors hover:bg-surface-3"
+      >
+        <ChevronLeft aria-hidden className="absolute left-2.5 size-4 text-muted" />
+        Settings
+      </Link>
       <div className="flex flex-col gap-px">
         {settingsSections.map((section) => {
           const active = section.tab === current;

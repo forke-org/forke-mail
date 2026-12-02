@@ -143,6 +143,8 @@ Agent:  Sent. Message ID 5f1c…, status queued.
 ## Credits, limits and payments
 
 - Live sends count towards your plan's monthly emails (Hobby 3,000, Indie 20,000, Team 60,000, Business 200,000) and any daily limit. Indie, Team and Business can prepay for up to 20% more emails in Billing. Extra emails expire at the next monthly reset. New projects warm up over 14 days with a growing daily broadcast cap to protect deliverability.
+- In **Settings → Billing**, the slider buys extra emails in 1,000-email blocks at $0.70 (₹70) per block. Monthly add-on caps are 4,000 on Indie, 12,000 on Team and 40,000 on Business. Payments are one-time and credits expire at 00:00 UTC on the first day of the next month. Hobby has no paid add-ons.
+- In **Settings → Team**, the seat limit includes the owner. Hobby has 1 seat, Indie 2, Team 5, Business 100 and Enterprise has custom seats. Pending invitations reserve seats, and the plan limit is checked again when an invitation is accepted.
 - Test keys never use credits.
 - When a project reaches its plan's limit or runs out of trial credits, the API returns an error (often `402`) and agents tell you how many emails are left, when the limit resets and where to upgrade.
 - Agents never buy, pay, add credits or enter payment details. Moving credits between projects is marked can't be undone and needs your yes in the chat, as will anything involving money.

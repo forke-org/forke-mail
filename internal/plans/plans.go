@@ -38,6 +38,7 @@ type Spec struct {
 	DailyLimit             int    `json:"daily_limit"`
 	MaxContacts            int    `json:"max_contacts"`
 	MaxDomains             int    `json:"max_domains"`
+	MaxTeamMembers         int    `json:"max_team_members"`
 	MaxWebhooks            int    `json:"max_webhooks"`
 	RetentionDays          int    `json:"retention_days"`
 	OverageAllowed         bool   `json:"overage_allowed"`
@@ -64,6 +65,7 @@ var catalog = map[string]Spec{
 		DailyLimit:             100,
 		MaxContacts:            1000,
 		MaxDomains:             3,
+		MaxTeamMembers:         1,
 		MaxWebhooks:            1,
 		RetentionDays:          30,
 		OverageAllowed:         false,
@@ -78,6 +80,7 @@ var catalog = map[string]Spec{
 		DailyLimit:             0,
 		MaxContacts:            5000,
 		MaxDomains:             5,
+		MaxTeamMembers:         2,
 		MaxWebhooks:            3,
 		RetentionDays:          30,
 		OverageAllowed:         true,
@@ -98,6 +101,7 @@ var catalog = map[string]Spec{
 		DailyLimit:             0,
 		MaxContacts:            15000,
 		MaxDomains:             20,
+		MaxTeamMembers:         5,
 		MaxWebhooks:            10,
 		RetentionDays:          60,
 		OverageAllowed:         true,
@@ -118,6 +122,7 @@ var catalog = map[string]Spec{
 		DailyLimit:             0,
 		MaxContacts:            75000,
 		MaxDomains:             1000,
+		MaxTeamMembers:         100,
 		MaxWebhooks:            20,
 		RetentionDays:          90,
 		OverageAllowed:         true,
@@ -176,6 +181,7 @@ var catalog = map[string]Spec{
 		DailyLimit:             0,
 		MaxContacts:            1000,
 		MaxDomains:             3,
+		MaxTeamMembers:         1,
 		MaxWebhooks:            10,
 		RetentionDays:          30,
 		OverageAllowed:         false,

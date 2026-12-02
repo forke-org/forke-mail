@@ -78,9 +78,24 @@ func (j *Join) Accept(w http.ResponseWriter, r *http.Request) {
 	var userID string
 	err := pgx.BeginFunc(r.Context(), j.Pool, func(tx pgx.Tx) error {
 		var inviteID, ws, email, role string
-		err := tx.QueryRow(r.Context(), `
+		hash := hashToken(body.Token)
+		err := tx.QueryRow(r.Context(), `SELECT workspace_id FROM team_invites WHERE token_hash = $1`, hash).Scan(&ws)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errInvalid
+		}
+		if err != nil {
+			return err
+		}
+		limit, err := lockTeam(r.Context(), tx, ws)
+		if err != nil {
+			return err
+		}
+		if err := checkSeats(r.Context(), tx, ws, limit, "", false); err != nil {
+			return err
+		}
+		err = tx.QueryRow(r.Context(), `
 			SELECT i.id, i.workspace_id, i.email, i.role FROM team_invites i JOIN workspaces w ON w.id = i.workspace_id
-			WHERE i.token_hash = $1 AND i.expires_at > now() AND w.status = 'active' FOR UPDATE OF i`, hashToken(body.Token)).Scan(&inviteID, &ws, &email, &role)
+			WHERE i.token_hash = $1 AND i.expires_at > now() AND w.status = 'active' FOR UPDATE OF i`, hash).Scan(&inviteID, &ws, &email, &role)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errInvalid
 		}
@@ -109,6 +124,8 @@ func (j *Join) Accept(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, errInvalid):
 		httpx.Error(w, http.StatusNotFound, "invite_invalid")
+	case errors.Is(err, errTeamLimit):
+		httpx.Error(w, http.StatusConflict, "team_member_limit")
 	case errors.Is(err, errUsernameTaken):
 		httpx.Error(w, http.StatusConflict, "username_taken")
 	case errors.Is(err, accounts.ErrEmailTaken):
