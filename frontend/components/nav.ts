@@ -19,6 +19,7 @@ export interface NavItem {
   match?: string[];
   superAdmin?: boolean;
   keywords?: string;
+  inSettings?: boolean;
 }
 
 export const navGroups: { label: string | null; items: NavItem[] }[] = [
@@ -56,7 +57,7 @@ export const navGroups: { label: string | null; items: NavItem[] }[] = [
       { href: '/webhooks/', label: 'Webhooks', icon: Webhook, keywords: 'events sync callbacks integrations' },
       { href: '/connectors/', label: 'Connectors', icon: Link2, keywords: 'mcp ai agents claude chatgpt cursor cli oauth connect approvals' },
       { href: '/keys/', label: 'API keys', icon: KeyRound, superAdmin: true, keywords: 'tokens api' },
-      { href: '/billing/', label: 'Billing', icon: CreditCard, keywords: 'plan subscription invoices receipts payment upgrade razorpay gst' },
+      { href: '/billing/', label: 'Billing', icon: CreditCard, inSettings: true, keywords: 'plan subscription invoices receipts payment upgrade razorpay gst' },
       { href: '/settings/', label: 'Settings', icon: Settings, keywords: 'plan usage re-engagement account' },
     ],
   },
@@ -72,4 +73,24 @@ export function currentItem(pathname: string) {
     for (const item of group.items) if (isActive(pathname, item)) return { group: group.label, item };
   }
   return null;
+}
+
+export const settingsSections: { tab: string; label: string; href: string }[] = [
+  { tab: 'general', label: 'General', href: '/settings/' },
+  { tab: 'billing', label: 'Billing', href: '/billing/' },
+  { tab: 'team', label: 'Team', href: '/settings/?tab=team' },
+  { tab: 'alerts', label: 'Alerts', href: '/settings/?tab=alerts' },
+  { tab: 'reengagement', label: 'Re-engagement', href: '/settings/?tab=reengagement' },
+  { tab: 'smtp', label: 'SMTP', href: '/settings/?tab=smtp' },
+  { tab: 'data', label: 'Data', href: '/settings/?tab=data' },
+  { tab: 'account', label: 'Account', href: '/settings/?tab=account' },
+];
+
+export function inSettings(pathname: string): boolean {
+  return pathname.startsWith('/settings') || pathname.startsWith('/billing');
+}
+
+export function settingsTab(pathname: string, tab: unknown): string {
+  if (pathname.startsWith('/billing')) return 'billing';
+  return typeof tab === 'string' && settingsSections.some((s) => s.tab === tab) ? tab : 'general';
 }

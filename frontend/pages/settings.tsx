@@ -13,6 +13,7 @@ import { BellRing, CalendarClock, CreditCard, Globe, HeartPulse, History, UserRo
 import { useRouter } from 'next/router';
 import { FormEvent, useEffect, useState } from 'react';
 import { Badge, Button, ButtonLink, Callout, Card, Checkbox, DefinitionRow, EmailFrame, Field, FormError, Input, Loading, Meter, PageHeader, Tabs, Textarea } from '../components/ui';
+import { settingsSections, settingsTab } from '../components/nav';
 import { api, describeError } from '../lib/api';
 import { number, rate } from '../lib/format';
 import { useMe, useSession } from '../lib/session';
@@ -227,26 +228,27 @@ function Alerts() {
 }
 
 type SettingsTab = 'general' | 'billing' | 'team' | 'reengagement' | 'alerts' | 'smtp' | 'data' | 'account';
-const validTabs: SettingsTab[] = ['general', 'billing', 'team', 'reengagement', 'alerts', 'smtp', 'data', 'account'];
 
 export default function Settings() {
   const router = useRouter();
-  const [tab, setTab] = useState<SettingsTab>('general');
-  useEffect(() => {
-    const q = typeof router.query.tab === 'string' ? (router.query.tab as SettingsTab) : null;
-    if (q && validTabs.includes(q)) setTab(q);
-  }, [router.query.tab]);
-
-  const onTab = (next: SettingsTab) => {
-    setTab(next);
-    void router.replace({ pathname: '/settings/', query: next === 'general' ? {} : { tab: next } }, undefined, { shallow: true });
-  };
+  const tab = settingsTab(router.pathname, router.query.tab) as SettingsTab;
+  const section = settingsSections.find((s) => s.tab === tab);
 
   return (
     <>
-      <PageHeader title="Settings" description="Plan, billing, usage, sending identities and list hygiene for this workspace." />
-      <Tabs className="mb-5" value={tab} onChange={onTab} options={[['general', 'General'], ['billing', 'Billing'], ['team', 'Team'], ['alerts', 'Alerts'], ['reengagement', 'Re-engagement'], ['smtp', 'SMTP'], ['data', 'Data'], ['account', 'Account']]} />
+      <PageHeader title={section?.label ?? 'Settings'} description={descriptions[tab]} />
       {tab === 'general' ? <General /> : tab === 'billing' ? <BillingSettings /> : tab === 'team' ? <TeamSettings /> : tab === 'alerts' ? <Alerts /> : tab === 'account' ? <AccountSettings /> : tab === 'data' ? <DataSettings /> : tab === 'smtp' ? <SmtpSettings /> : <ReengagementSettings />}
     </>
   );
 }
+
+const descriptions: Record<SettingsTab, string> = {
+  general: 'Project name, plan and usage at a glance.',
+  billing: 'Your plan, usage, payment details and invoices.',
+  team: 'Invite teammates and choose what each of them can do.',
+  alerts: 'Where Forke Mail tells you about bounces, complaints and paused sending.',
+  reengagement: 'Win back or clean out contacts who stopped opening your emails.',
+  smtp: 'Send through Forke Mail from any app that speaks SMTP.',
+  data: 'Export or delete this project\'s data.',
+  account: 'Your name, username, password and account.',
+};

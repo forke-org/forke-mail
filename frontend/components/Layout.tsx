@@ -11,7 +11,7 @@
 import { planLabel, planTone } from '../lib/plans';
 import { AsciiReveal } from 'ascii-reveal';
 import clsx from 'clsx';
-import { ChevronsUpDown, LogOut, Menu, Search, Settings, X } from 'lucide-react';
+import { ChevronLeft, ChevronsUpDown, LogOut, Menu, Search, Settings, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -21,7 +21,7 @@ import CommandMenu from './CommandMenu';
 import ProjectSwitcher from './ProjectSwitcher';
 import ScrollArea from './ScrollArea';
 import Logo from './Logo';
-import { currentItem, isActive, navGroups } from './nav';
+import { currentItem, inSettings, isActive, navGroups, settingsSections, settingsTab } from './nav';
 import { Badge, Button, Callout, Kbd, Meter } from './ui';
 
 const workspacePauseReasons: Record<string, string> = {
@@ -142,9 +142,10 @@ function Sidebar({ onNavigate, onSearch }: { onNavigate: () => void; onSearch: (
           <Kbd>⌘K</Kbd>
         </button>
       </div>
+      {inSettings(router.pathname) ? <SettingsNav onNavigate={onNavigate} /> : (
       <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-3">
         {navGroups.map((group) => {
-          const items = group.items.filter((i) => !i.superAdmin || superAdmin);
+          const items = group.items.filter((i) => (!i.superAdmin || superAdmin) && !i.inSettings);
           if (!items.length) return null;
           return (
             <div key={group.label || 'root'} className="mb-4 last:mb-0">
@@ -175,12 +176,53 @@ function Sidebar({ onNavigate, onSearch }: { onNavigate: () => void; onSearch: (
           );
         })}
       </nav>
+      )}
       <div className="relative flex flex-col gap-4 px-3 pt-4 pb-3">
         <span aria-hidden className="rail-x pointer-events-none absolute inset-x-0 top-0 h-px" />
         <Usage />
         <AccountMenu onNavigate={onNavigate} />
       </div>
     </div>
+  );
+}
+
+function SettingsNav({ onNavigate }: { onNavigate?: () => void }) {
+  const router = useRouter();
+  const current = settingsTab(router.pathname, router.query.tab);
+  return (
+    <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-3" aria-label="Settings">
+      <div className="relative mb-2 flex h-8 items-center justify-center">
+        <Link
+          href="/"
+          onClick={onNavigate}
+          aria-label="Back to main menu"
+          className="absolute left-0 grid size-8 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface hover:text-ink"
+        >
+          <ChevronLeft className="size-4" />
+        </Link>
+        <span className="text-[13.5px] font-medium text-ink">Settings</span>
+      </div>
+      <div className="flex flex-col gap-px">
+        {settingsSections.map((section) => {
+          const active = section.tab === current;
+          return (
+            <Link
+              key={section.tab}
+              href={section.href}
+              onClick={onNavigate}
+              aria-current={active ? 'page' : undefined}
+              className={clsx(
+                'relative flex h-8 items-center rounded-[6px] px-2.5 text-[13.5px] transition-colors',
+                active ? 'bg-surface-3 font-medium text-ink' : 'text-ink-2 hover:bg-surface hover:text-ink',
+              )}
+            >
+              {active ? <span className="absolute top-2 bottom-2 -left-3 w-[2px] rounded-r-[2px] bg-accent" /> : null}
+              {section.label}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 
