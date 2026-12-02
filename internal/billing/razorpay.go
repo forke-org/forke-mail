@@ -37,7 +37,6 @@ type Client interface {
 	CreateSubscription(ctx context.Context, planID, customerID string, totalCount int, notes map[string]string) (Subscription, error)
 	FetchSubscription(ctx context.Context, subID string) (Subscription, error)
 	CancelSubscription(ctx context.Context, subID string, atCycleEnd bool) (Subscription, error)
-	CreateAddon(ctx context.Context, subID, name string, amountMinor int, currency, description string) (string, error)
 }
 
 type RazorpayClient struct {
@@ -154,25 +153,6 @@ func (c *RazorpayClient) CancelSubscription(ctx context.Context, subID string, a
 	var sub Subscription
 	err := c.do(ctx, http.MethodPost, "/subscriptions/"+subID+"/cancel", map[string]int{"cancel_at_cycle_end": flag}, &sub)
 	return sub, err
-}
-
-func (c *RazorpayClient) CreateAddon(ctx context.Context, subID, name string, amountMinor int, currency, description string) (string, error) {
-	payload := map[string]any{
-		"item": map[string]any{
-			"name":        name,
-			"amount":      amountMinor,
-			"currency":    currency,
-			"description": description,
-		},
-		"quantity": 1,
-	}
-	var out struct {
-		ID string `json:"id"`
-	}
-	if err := c.do(ctx, http.MethodPost, "/subscriptions/"+subID+"/addons", payload, &out); err != nil {
-		return "", err
-	}
-	return out.ID, nil
 }
 
 // VerifyCheckoutSignature validates HMAC-SHA256(razorpay_payment_id + "|" + razorpay_subscription_id, keySecret).

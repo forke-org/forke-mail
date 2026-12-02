@@ -27,9 +27,10 @@ import (
 var gstinPattern = regexp.MustCompile(`^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`)
 
 type Handler struct {
-	Pool   *pgxpool.Pool
-	Cfg    config.Razorpay
-	Client Client
+	Pool    *pgxpool.Pool
+	Cfg     config.Razorpay
+	Client  Client
+	BaseURL string
 }
 
 type InvoiceView struct {
@@ -52,7 +53,11 @@ type InvoiceView struct {
 }
 
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
-	ws := auth.FromContext(r.Context()).WorkspaceID
+	who := auth.FromContext(r.Context())
+	ws := who.WorkspaceID
+	if client, ok := h.Client.(paymentLinks); ok && who.UserID != "" && canManageBilling(who) {
+		_ = reconcileEmailAddons(r.Context(), h.Pool, client, ws)
+	}
 	var (
 		plan, cycle, currency, country, gstin, subStatus string
 		trialEndsAt, periodStart, periodEnd              *time.Time
@@ -94,7 +99,26 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	if spec.OverageAllowed && spec.MonthlyEmails > 0 && int(sentMonth) > spec.MonthlyEmails {
 		extraEmails = int(sentMonth) - spec.MonthlyEmails
 	}
-	overUnits, overBase, overGST, overTotal := plans.OverageCharge(plan, currency, extraEmails)
+	purchased, err := workspaces.PurchasedEmails(r.Context(), h.Pool, ws)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	var pendingURL string
+	if who.UserID != "" && canManageBilling(who) {
+		err = h.Pool.QueryRow(r.Context(), `
+			SELECT checkout_url FROM billing_email_addons
+			WHERE workspace_id = $1 AND status = 'pending' AND expires_at > now()
+			ORDER BY expires_at DESC LIMIT 1
+		`, ws).Scan(&pendingURL)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			httpx.Internal(w, r, err)
+			return
+		}
+	}
+	_, _, _, pricePerBlock := plans.OverageCharge(plan, currency, 1000)
+	_, monthEnd := addonMonth(time.Now())
+	_, paymentLinksReady := h.Client.(paymentLinks)
 
 	rows, err := h.Pool.Query(r.Context(), `
 		SELECT id, kind, plan, currency, base_amount_minor, gst_amount_minor, total_amount_minor, extra_emails,
@@ -130,21 +154,25 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		"cancel_at_period_end": cancelAtEnd,
 		"dedicated_ip":         dedicatedIP || spec.DedicatedIPIncluded,
 		"usage": map[string]any{
-			"sent_this_month":     sentMonth,
-			"monthly_limit":       spec.MonthlyEmails,
-			"daily_limit":         max(dailyLimit, spec.DailyLimit),
-			"contacts":            contactsCount,
-			"max_contacts":        spec.MaxContacts,
-			"domains":             domainsCount,
-			"max_domains":         spec.MaxDomains,
-			"webhooks":            webhooksCount,
-			"max_webhooks":        spec.MaxWebhooks,
-			"retention_days":      spec.RetentionDays,
-			"extra_emails":        extraEmails,
-			"overage_units":       overUnits,
-			"overage_base_minor":  overBase,
-			"overage_gst_minor":   overGST,
-			"overage_total_minor": overTotal,
+			"sent_this_month": sentMonth,
+			"monthly_limit":   spec.MonthlyEmails,
+			"daily_limit":     max(dailyLimit, spec.DailyLimit),
+			"contacts":        contactsCount,
+			"max_contacts":    spec.MaxContacts,
+			"domains":         domainsCount,
+			"max_domains":     spec.MaxDomains,
+			"webhooks":        webhooksCount,
+			"max_webhooks":    spec.MaxWebhooks,
+			"retention_days":  spec.RetentionDays,
+			"extra_emails":    extraEmails,
+		},
+		"email_addons": map[string]any{
+			"enabled":         paymentLinksReady && subID != nil && subStatus == "active" && trialEndsAt == nil && spec.MaxAddonEmails() > 0,
+			"purchased":       purchased,
+			"max_emails":      spec.MaxAddonEmails(),
+			"price_per_block": pricePerBlock,
+			"expires_at":      monthEnd,
+			"checkout_url":    pendingURL,
 		},
 		"razorpay": map[string]any{
 			"enabled":          h.Cfg.Enabled(),

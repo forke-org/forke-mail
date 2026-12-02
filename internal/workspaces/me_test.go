@@ -21,9 +21,9 @@ func TestFillMonth(t *testing.T) {
 	paid.Quota.PlanMonthlyLimit = spec.MonthlyEmails
 	paid.Quota.PlanMonthlyCeiling = spec.MonthlyCeiling()
 	paid.Billing.OverageAllowed = spec.OverageAllowed
-	paid.Quota.WorkspaceSentMonth = 25000
+	paid.Quota.WorkspaceSentMonth = 21000
 	paid.fillMonth(now)
-	if paid.Quota.ExtraEmailsMonth != 5000 || paid.Quota.RemainingMonth == nil || *paid.Quota.RemainingMonth != 15000 || paid.Quota.ResetsOn != "2027-01-01" {
+	if paid.Quota.ExtraEmailsMonth != 1000 || paid.Quota.RemainingMonth == nil || *paid.Quota.RemainingMonth != 3000 || paid.Quota.ResetsOn != "2027-01-01" {
 		t.Fatalf("paid month = extra %d remaining %v resets %s", paid.Quota.ExtraEmailsMonth, paid.Quota.RemainingMonth, paid.Quota.ResetsOn)
 	}
 

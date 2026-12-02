@@ -140,8 +140,8 @@ export default function Pricing() {
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{number(p.max_domains)} sending domains</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{number(p.max_webhooks)} webhook endpoint{p.max_webhooks === 1 ? '' : 's'}</li>
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{p.retention_days}-day data retention</li>
-                    {p.overage_allowed ? (
-                      <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />Extra emails: {currency === 'INR' ? '₹70' : '$0.70'} / 1,000</li>
+                    {p.self_serve && p.overage_allowed ? (
+                      <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />Prepaid extras (up to 20%): {currency === 'INR' ? '₹70' : '$0.70'} / 1,000</li>
                     ) : null}
                     {p.dedicated_ip_eligible ? (
                       <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />Dedicated IP: {currency === 'INR' ? inrWithTax('₹3,000/mo') : '$30/mo'}</li>

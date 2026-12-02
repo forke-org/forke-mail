@@ -142,6 +142,7 @@ var routeScopes = map[string][]string{
 	"GET /api/billing":                                         workspace,
 	"GET /api/billing/invoices/{id}/pdf":                       workspace,
 	"PUT /api/billing/tax":                                     manage,
+	"POST /api/billing/email-addons":                           manage,
 	"POST /api/billing/subscribe":                              manage,
 	"POST /api/billing/verify":                                 manage,
 	"POST /api/billing/cancel":                                 manage,

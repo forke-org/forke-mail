@@ -114,7 +114,7 @@ func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services
 	trackH := &tracking.Handler{Pool: pool, Tracker: tracking.NewTracker([]byte(cfg.UnsubscribeSecret), cfg.PublicBaseURL)}
 	compatH := &compatapi.Handler{Pool: pool, Transactional: transactionalH, Emails: emailH, Tags: contactH.CreateTag}
 	unsubH := &unsub.Handler{Pool: pool, Signer: unsub.Signer{Secret: []byte(cfg.UnsubscribeSecret)}}
-	billingH := &billing.Handler{Pool: pool, Cfg: cfg.Razorpay, Client: svc.billingClient}
+	billingH := &billing.Handler{Pool: pool, Cfg: cfg.Razorpay, Client: svc.billingClient, BaseURL: cfg.PublicBaseURL}
 
 	r := chi.NewRouter()
 	r.Use(httpx.Logger, httpx.Recover, httpx.SecurityHeaders, httpx.LimitBody)
@@ -207,6 +207,7 @@ func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services
 		api.Get("/api/billing/invoices/{id}/pdf", billingH.InvoicePDF)
 		api.Put("/api/billing/tax", billingH.UpdateTax)
 		api.Post("/api/billing/subscribe", billingH.Subscribe)
+		api.Post("/api/billing/email-addons", billingH.BuyEmails)
 		api.Post("/api/billing/verify", billingH.Verify)
 		api.Post("/api/billing/cancel", billingH.Cancel)
 		api.Post("/api/billing/dedicated-ip", billingH.DedicatedIP)

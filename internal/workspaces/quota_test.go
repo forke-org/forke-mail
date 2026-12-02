@@ -102,21 +102,28 @@ func TestFreePlanDailyAndMonthlyLimits(t *testing.T) {
 	}
 }
 
-func TestPaidPlanTracksUsageAndAllowsOverage(t *testing.T) {
+func TestPaidPlanRequiresPrepaidExtraEmails(t *testing.T) {
 	pool := dbtest.Pool(t)
 	ws := dbtest.Workspace(t, pool, "starter", 0)
 	dbtest.Exec(t, pool, `UPDATE workspaces SET daily_limit = 0 WHERE id = $1`, ws)
 	dbtest.Exec(t, pool, `
 		INSERT INTO usage_daily (workspace_id, date, sent_count)
 		VALUES ($1, current_date, 20000)`, ws)
+	if _, err := Reserve(context.Background(), pool, ws); !errors.Is(err, ErrPlanMonthlyLimitReached) {
+		t.Fatalf("send without prepaid extra emails = %v", err)
+	}
+	dbtest.Exec(t, pool, `
+		INSERT INTO billing_email_addons (workspace_id, link_id, checkout_url, plan, month_start, expires_at, emails, currency, base_amount, gst_amount, total_amount, status)
+		VALUES ($1, $1::uuid::text, '', 'starter', date_trunc('month', now() AT TIME ZONE 'UTC')::date, now(), 1000, 'INR', 7000, 0, 7000, 'pending')`, ws)
+	if _, err := Reserve(context.Background(), pool, ws); !errors.Is(err, ErrPlanMonthlyLimitReached) {
+		t.Fatalf("send with pending payment = %v", err)
+	}
+	dbtest.Exec(t, pool, `UPDATE billing_email_addons SET status = 'paid' WHERE workspace_id = $1`, ws)
 	if _, err := Reserve(context.Background(), pool, ws); err != nil {
-		t.Fatalf("starter overage reserve failed: %v", err)
+		t.Fatalf("send with paid extra emails = %v", err)
 	}
-	used, err := WorkspaceMonthlyUsage(context.Background(), pool, ws)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if used != 20001 {
-		t.Fatalf("monthly usage = %d, want 20001", used)
+	dbtest.Exec(t, pool, `UPDATE usage_daily SET sent_count = 21000 WHERE workspace_id = $1`, ws)
+	if _, err := Reserve(context.Background(), pool, ws); !errors.Is(err, ErrPlanMonthlyLimitReached) {
+		t.Fatalf("send beyond prepaid allowance = %v", err)
 	}
 }
