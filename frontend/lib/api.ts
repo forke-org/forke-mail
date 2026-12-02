@@ -143,7 +143,7 @@ const messages: Record<string, string> = {
   currency_not_configured: 'This billing currency is not enabled in Razorpay yet.',
   billing_not_configured: 'Billing is not configured on this server yet.',
   razorpay_request_failed: 'Could not reach Razorpay. Please try again in a moment.',
-  dedicated_ip_requires_scale: 'Dedicated IP add-on is available on the Scale plan.',
+  dedicated_ip_requires_scale: 'Dedicated IP add-on is available on the Business plan.',
   no_active_subscription: 'There is no active Razorpay subscription on this workspace.',
   invalid_signature: 'Payment verification failed. Contact support if you were charged.',
   csv_invalid: 'That file is not a valid CSV.',

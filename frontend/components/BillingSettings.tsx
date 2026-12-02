@@ -157,7 +157,7 @@ export default function BillingSettings() {
     setError('');
     try {
       await api('POST', '/api/billing/cancel');
-      toast(inTrial ? 'Moved workspace to Free plan.' : 'Subscription will cancel at the end of this billing period.', 'success');
+      toast(inTrial ? 'Moved workspace to the Hobby plan.' : 'Subscription will cancel at the end of this billing period.', 'success');
       await refreshMe();
       reload();
     } catch (err) {
@@ -205,15 +205,15 @@ export default function BillingSettings() {
     <div className="flex flex-col gap-5">
       {review ? <CheckoutReview session={review.session} onClose={closeReview} onPay={pay} /> : null}
       {inTrial ? (
-        <Callout tone="accent" title={`Pro trial active · ${trialDays} day${trialDays === 1 ? '' : 's'} remaining`}>
-          You have full Pro limits (60,000 emails/month, 15,000 contacts, 20 domains, 10 webhooks, 60-day retention) until{' '}
-          {d.trial_ends_at ? formatDate(d.trial_ends_at) : 'the trial ends'}. If you don&apos;t upgrade, your workspace moves to Free automatically and keeps working.
+        <Callout tone="accent" title={`Team trial active · ${trialDays} day${trialDays === 1 ? '' : 's'} remaining`}>
+          You have full Team limits (60,000 emails/month, 15,000 contacts, 20 domains, 10 webhooks, 60-day retention) until{' '}
+          {d.trial_ends_at ? formatDate(d.trial_ends_at) : 'the trial ends'}. If you don&apos;t upgrade, your workspace moves to Hobby automatically and keeps working.
         </Callout>
       ) : null}
 
       {d.cancel_at_period_end && d.current_period_end ? (
         <Callout tone="warn" title="Subscription cancels at period end">
-          Your {d.plan_spec.name} plan stays active until {formatDate(d.current_period_end)}, then moves to Free.
+          Your {d.plan_spec.name} plan stays active until {formatDate(d.current_period_end)}, then moves to Hobby.
         </Callout>
       ) : null}
 
@@ -266,10 +266,10 @@ export default function BillingSettings() {
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <span className="text-xs text-muted">
               {d.current_period_end ? `Current period ends ${formatDate(d.current_period_end)}. ` : ''}
-              {d.plan_spec.overage_allowed ? 'Extra emails beyond your allowance are billed at end of month ($0.70 / ₹70 + GST per 1,000).' : 'Free plan pauses at 3,000 emails/month or 100/day.'}
+              {d.plan_spec.overage_allowed ? 'Extra emails beyond your allowance are billed at end of month ($0.70 / ₹70 + GST per 1,000).' : 'The Hobby plan pauses at 3,000 emails/month or 100/day.'}
             </span>
             <Button size="sm" onClick={cancelSub} loading={busyPlan === 'cancel'}>
-              {inTrial ? 'End Pro trial early' : 'Cancel at period end'}
+              {inTrial ? 'End Team trial early' : 'Cancel at period end'}
             </Button>
           </div>
         ) : null}
@@ -385,7 +385,7 @@ export default function BillingSettings() {
                       loading={busyPlan === p.id}
                       onClick={() => subscribe(p.id)}
                     >
-                      {isCurrent ? 'Current plan' : isCurrentTrial ? 'Subscribe to Pro' : `Choose ${p.name}`}
+                      {isCurrent ? 'Current plan' : isCurrentTrial ? 'Subscribe to Team' : `Choose ${p.name}`}
                     </Button>
                   )}
                 </div>
@@ -407,14 +407,14 @@ export default function BillingSettings() {
         <Card
           title="Dedicated IP add-on"
           icon={Server}
-          description="Send from your own dedicated IP address on Scale ($30/mo USD or ₹3,000/mo + 18% GST = ₹3,540/mo INR)."
+          description="Send from your own dedicated IP address on Business ($30/mo USD or ₹3,000/mo + 18% GST = ₹3,540/mo INR)."
           actions={<Badge value={d.dedicated_ip ? 'active' : 'draft'}>{d.dedicated_ip ? 'Enabled' : 'Not enabled'}</Badge>}
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="text-xs text-muted">
               {d.dedicated_ip
                 ? 'Dedicated IP is active on this workspace.'
-                : 'Add a dedicated sending IP billed monthly alongside your Scale plan.'}
+                : 'Add a dedicated sending IP billed monthly alongside your Business plan.'}
             </p>
             {d.plan === 'scale' && canManage ? (
               d.dedicated_ip ? (

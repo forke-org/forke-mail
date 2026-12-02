@@ -57,7 +57,7 @@ type Spec struct {
 var catalog = map[string]Spec{
 	PlanFree: {
 		ID:                     PlanFree,
-		Name:                   "Free",
+		Name:                   "Hobby",
 		Paid:                   false,
 		SelfServe:              true,
 		MonthlyEmails:          3000,
@@ -71,7 +71,7 @@ var catalog = map[string]Spec{
 	},
 	PlanStarter: {
 		ID:                     PlanStarter,
-		Name:                   "Starter",
+		Name:                   "Indie",
 		Paid:                   true,
 		SelfServe:              true,
 		MonthlyEmails:          20000,
@@ -91,7 +91,7 @@ var catalog = map[string]Spec{
 	},
 	PlanPro: {
 		ID:                     PlanPro,
-		Name:                   "Pro",
+		Name:                   "Team",
 		Paid:                   true,
 		SelfServe:              true,
 		MonthlyEmails:          60000,
@@ -111,7 +111,7 @@ var catalog = map[string]Spec{
 	},
 	PlanScale: {
 		ID:                     PlanScale,
-		Name:                   "Scale",
+		Name:                   "Business",
 		Paid:                   true,
 		SelfServe:              true,
 		MonthlyEmails:          200000,

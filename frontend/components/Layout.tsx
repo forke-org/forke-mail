@@ -50,7 +50,7 @@ function Usage() {
   return (
     <div className="px-1">
       <div className="mb-2 flex items-center justify-between text-xs">
-        <span className="font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase">{trial ? 'Trial sends' : proTrial ? 'Pro trial' : 'This month'}</span>
+        <span className="font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase">{trial ? 'Trial sends' : proTrial ? 'Team trial' : 'This month'}</span>
         <span className="text-muted tabular-nums">{trial ? `${number(used)} / ${number(limit)}` : `${compact(used)}${limit > 0 ? ` / ${compact(limit)}` : ''}`}</span>
       </div>
       {limit > 0 ? <Meter value={Math.min(used, limit)} max={limit} /> : <div className="text-[11px] text-muted">No monthly cap</div>}

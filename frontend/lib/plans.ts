@@ -9,10 +9,10 @@
  */
 
 export const PLAN_NAMES: Record<string, string> = {
-  free: 'Free',
-  starter: 'Starter',
-  pro: 'Pro',
-  scale: 'Scale',
+  free: 'Hobby',
+  starter: 'Indie',
+  pro: 'Team',
+  scale: 'Business',
   enterprise: 'Enterprise',
   paid: 'Enterprise',
   trial: 'Trial',
