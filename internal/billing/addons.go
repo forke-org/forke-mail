@@ -115,7 +115,7 @@ func (h *Handler) BuyEmails(w http.ResponseWriter, r *http.Request) {
 		}
 		var pending bool
 		err := tx.QueryRow(ctx, `
-            SELECT checkout_url FROM billing_email_addons
+            SELECT true FROM billing_email_addons
             WHERE workspace_id = $1 AND month_start = $2::date AND status = 'pending'
             ORDER BY expires_at DESC LIMIT 1
         `, who.WorkspaceID, start.Format(time.DateOnly)).Scan(&pending)
