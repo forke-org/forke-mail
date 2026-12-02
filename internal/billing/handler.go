@@ -47,6 +47,8 @@ type InvoiceView struct {
 	RazorpayPayID    *string    `json:"razorpay_payment_id"`
 	Status           string     `json:"status"`
 	CreatedAt        time.Time  `json:"created_at"`
+	Number           int64      `json:"-"`
+	InvoiceNumber    string     `json:"invoice_number"`
 }
 
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
@@ -96,8 +98,8 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := h.Pool.Query(r.Context(), `
 		SELECT id, kind, plan, currency, base_amount_minor, gst_amount_minor, total_amount_minor, extra_emails,
-			period_key, period_start, period_end, razorpay_payment_id, status, created_at
-		FROM billing_invoices WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT 25`, ws)
+			period_key, period_start, period_end, razorpay_payment_id, status, created_at, invoice_number, ''
+		FROM billing_invoices WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT 200`, ws)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
@@ -106,6 +108,9 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
+	}
+	for i := range invoices {
+		invoices[i].InvoiceNumber = InvoiceNumber(invoices[i].Number)
 	}
 
 	httpx.JSON(w, http.StatusOK, map[string]any{

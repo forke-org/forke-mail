@@ -22,5 +22,11 @@ CREATE TABLE billing_notifications (
 
 CREATE INDEX billing_notifications_pending ON billing_notifications (created_at) WHERE sent_at IS NULL;
 
+CREATE SEQUENCE billing_invoice_number_seq;
+ALTER TABLE billing_invoices ADD COLUMN invoice_number bigint NOT NULL DEFAULT nextval('billing_invoice_number_seq');
+ALTER SEQUENCE billing_invoice_number_seq OWNED BY billing_invoices.invoice_number;
+CREATE UNIQUE INDEX billing_invoices_invoice_number_key ON billing_invoices (invoice_number);
+
 -- +goose Down
+ALTER TABLE billing_invoices DROP COLUMN invoice_number;
 DROP TABLE billing_notifications;

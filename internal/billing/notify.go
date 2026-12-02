@@ -158,7 +158,7 @@ func (n *Notifier) deliver(ctx context.Context, tx pgx.Tx, x notice) error {
 		data := map[string]string{
 			"name":        firstName(p.Name),
 			"project":     x.Workspace,
-			"billing_url": strings.TrimRight(n.AppURL, "/") + "/settings/?tab=billing",
+			"billing_url": strings.TrimRight(n.AppURL, "/") + "/billing/",
 			"pricing_url": strings.TrimRight(n.AppURL, "/") + "/pricing/",
 		}
 		for k, v := range x.Data {

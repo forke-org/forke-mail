@@ -73,7 +73,7 @@ export default function Pricing() {
           <Link href="/login/" className="inline-flex items-center gap-2"><Logo /></Link>
           <div className="flex items-center gap-4 text-sm">
             <Link href="/login/" className="text-muted hover:text-ink">Log in</Link>
-            <Link href="/settings/?tab=billing" className="rounded-[6px] bg-accent px-3.5 py-1.5 font-medium text-[#1a0a00] hover:opacity-90">
+            <Link href="/billing/" className="rounded-[6px] bg-accent px-3.5 py-1.5 font-medium text-[#1a0a00] hover:opacity-90">
               Manage billing
             </Link>
           </div>
@@ -148,7 +148,7 @@ export default function Pricing() {
                   </ul>
                 </div>
                 <Link
-                  href="/settings/?tab=billing"
+                  href="/billing/"
                   className={clsx('mt-6 block rounded-[6px] px-3 py-2 text-center text-xs font-medium', hl ? 'bg-accent text-[#1a0a00]' : 'bg-surface-3 text-ink hover:bg-line')}
                 >
                   {p.id === 'free' ? 'Start free' : `Get ${p.name}`}

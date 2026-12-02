@@ -25,7 +25,7 @@ export default function UpgradeModal() {
       footer={(
         <>
           <Button onClick={hideUpgrade}>Not now</Button>
-          <ButtonLink variant="primary" href="/settings/?tab=billing" onClick={hideUpgrade}>View plans &amp; upgrade</ButtonLink>
+          <ButtonLink variant="primary" href="/billing/" onClick={hideUpgrade}>View plans &amp; upgrade</ButtonLink>
         </>
       )}
     >

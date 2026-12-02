@@ -204,6 +204,7 @@ func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services
 		api.Post("/api/team/invites", teamH.InviteMember)
 
 		api.Get("/api/billing", billingH.Get)
+		api.Get("/api/billing/invoices/{id}/pdf", billingH.InvoicePDF)
 		api.Put("/api/billing/tax", billingH.UpdateTax)
 		api.Post("/api/billing/subscribe", billingH.Subscribe)
 		api.Post("/api/billing/verify", billingH.Verify)

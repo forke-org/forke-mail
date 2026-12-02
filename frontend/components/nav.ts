@@ -9,7 +9,7 @@
  */
 
 import {
-  Activity, Ban, Link2, BarChart3, FileText, Layers, MailSearch, Workflow, Globe, Hash, KeyRound, Webhook, LayoutDashboard, Megaphone, Settings, Users, Zap, type LucideIcon,
+  Activity, Ban, CreditCard, Link2, BarChart3, FileText, Layers, MailSearch, Workflow, Globe, Hash, KeyRound, Webhook, LayoutDashboard, Megaphone, Settings, Users, Zap, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -56,6 +56,7 @@ export const navGroups: { label: string | null; items: NavItem[] }[] = [
       { href: '/webhooks/', label: 'Webhooks', icon: Webhook, keywords: 'events sync callbacks integrations' },
       { href: '/connectors/', label: 'Connectors', icon: Link2, keywords: 'mcp ai agents claude chatgpt cursor cli oauth connect approvals' },
       { href: '/keys/', label: 'API keys', icon: KeyRound, superAdmin: true, keywords: 'tokens api' },
+      { href: '/billing/', label: 'Billing', icon: CreditCard, keywords: 'plan subscription invoices receipts payment upgrade razorpay gst' },
       { href: '/settings/', label: 'Settings', icon: Settings, keywords: 'plan usage re-engagement account' },
     ],
   },

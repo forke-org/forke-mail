@@ -10,7 +10,7 @@
 
 import { planLabel, planTone } from '../lib/plans';
 import clsx from 'clsx';
-import { Check, CreditCard, Globe, Receipt, Server, ShieldCheck } from 'lucide-react';
+import { Check, CreditCard, Download, Globe, Receipt, Server, ShieldCheck } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { api, describeError } from '../lib/api';
 import { formatDate, number } from '../lib/format';
@@ -453,7 +453,7 @@ export default function BillingSettings() {
 
       <FormError>{error}</FormError>
 
-      <Card title="Billing history & overages" icon={Receipt} flush={d.invoices.length > 0}>
+      <Card title="Invoices" icon={Receipt} flush={d.invoices.length > 0}>
         {d.invoices.length === 0 ? (
           <p className="text-[13px] text-muted">No charges recorded yet.</p>
         ) : (
@@ -463,8 +463,9 @@ export default function BillingSettings() {
                 <div className="flex items-center gap-2.5">
                   <Badge value={inv.status} />
                   <div>
-                    <div className="font-medium text-ink capitalize">
-                      {inv.kind.replace('_', ' ')} · {inv.plan}
+                    <div className="font-medium text-ink">
+                      <span className="mr-2 font-mono text-[12px] text-muted">{inv.invoice_number}</span>
+                      {inv.kind === 'overage' ? 'Extra emails' : inv.kind === 'dedicated_ip' ? 'Dedicated IP' : `${planLabel(inv.plan)} plan`}
                       {inv.extra_emails > 0 ? ` (${number(inv.extra_emails)} extra emails)` : ''}
                     </div>
                     <div className="text-xs text-muted">
@@ -474,7 +475,18 @@ export default function BillingSettings() {
                     </div>
                   </div>
                 </div>
-                <div className="font-semibold text-ink tabular-nums">{formatMoney(inv.total_amount_minor, inv.currency)}</div>
+                <div className="flex items-center gap-3">
+                  <div className="font-semibold text-ink tabular-nums">{formatMoney(inv.total_amount_minor, inv.currency)}</div>
+                  {inv.status !== 'failed' ? (
+                    <a
+                      href={`/api/billing/invoices/${inv.id}/pdf`}
+                      download
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink hover:bg-surface-3"
+                    >
+                      <Download className="size-3.5" />PDF
+                    </a>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>
