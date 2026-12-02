@@ -52,6 +52,7 @@ export default function BillingSettings() {
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [savingTax, setSavingTax] = useState(false);
   const [error, setError] = useState('');
+  const [review, setReview] = useState<{ session: CheckoutSession; onPaid: (resp: RazorpayResponse) => Promise<void> } | null>(null);
 
   useEffect(() => {
     if (!state.data) return;
@@ -101,7 +102,6 @@ export default function BillingSettings() {
     }
   };
 
-  const [review, setReview] = useState<{ session: CheckoutSession; onPaid: (resp: RazorpayResponse) => Promise<void> } | null>(null);
 
   const subscribe = async (planId: string) => {
     setBusyPlan(planId);
