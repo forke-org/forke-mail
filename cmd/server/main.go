@@ -14,6 +14,7 @@ import (
 	"forkemail/internal/billing"
 	"forkemail/internal/guard"
 	"forkemail/internal/oauth"
+	"forkemail/internal/plans"
 	"forkemail/internal/smtpserver"
 	"forkemail/internal/statusmail"
 	"forkemail/internal/workflows"
@@ -145,6 +146,7 @@ func run() error {
 	}
 	tasks = append(tasks, (&oauth.Server{Pool: pool}).Run)
 	tasks = append(tasks, guard.Guard{Pool: pool, MaxBounceRate: cfg.GuardBounceRate, MaxComplaintRate: cfg.GuardComplaintRate, MinSample: 200}.Run)
+	plans.ChargeIndiaGST = cfg.Razorpay.Seller.GSTRegistered
 	billingNotices := &billing.Notifier{Pool: pool, Mail: transactional.Service{Pool: pool, Dispatcher: svc.dispatcher},
 		WorkspaceID: cfg.AlertWorkspaceID, From: cfg.AlertFrom, AppURL: cfg.PublicBaseURL}
 	tasks = append(tasks, billingNotices.Run)

@@ -8,6 +8,8 @@ package plans
 import "testing"
 
 func TestPricingAndGST(t *testing.T) {
+	ChargeIndiaGST = true
+	defer func() { ChargeIndiaGST = false }()
 	cases := []struct {
 		plan, cycle, currency string
 		base, gst, total      int
@@ -31,6 +33,8 @@ func TestPricingAndGST(t *testing.T) {
 }
 
 func TestOverageCharge(t *testing.T) {
+	ChargeIndiaGST = true
+	defer func() { ChargeIndiaGST = false }()
 	units, base, gst, total := OverageCharge(PlanPro, CurrencyINR, 2500)
 	if units != 3 || base != 21000 || gst != 3780 || total != 24780 {
 		t.Fatalf("INR overage = (%d,%d,%d,%d)", units, base, gst, total)
@@ -51,5 +55,13 @@ func TestMonthlyCeiling(t *testing.T) {
 		if got := For(plan).MonthlyCeiling(); got != want {
 			t.Errorf("%s ceiling = %d, want %d", plan, got, want)
 		}
+	}
+}
+
+func TestNoGSTWhenNotRegistered(t *testing.T) {
+	ChargeIndiaGST = false
+	base, gst, total := Price(PlanStarter, CycleMonthly, CurrencyINR)
+	if base != 70000 || gst != 0 || total != 70000 || GSTRate() != 0 {
+		t.Fatalf("got (%d,%d,%d) rate %d, want (70000,0,70000) rate 0", base, gst, total, GSTRate())
 	}
 }

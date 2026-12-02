@@ -120,7 +120,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		"billing_currency":     currency,
 		"billing_country":      country,
 		"gstin":                gstin,
-		"gst_rate":             plans.IndiaGSTRate,
+		"gst_rate":             plans.GSTRate(),
 		"subscription_status":  subStatus,
 		"has_subscription":     subID != nil && *subID != "",
 		"has_dedicated_ip_sub": ipSubID != nil && *ipSubID != "",
@@ -300,7 +300,7 @@ func (h *Handler) Subscribe(w http.ResponseWriter, r *http.Request) {
 	base, gst, total := plans.Price(plan, cycle, currency)
 	gstRate := 0
 	if currency == plans.CurrencyINR {
-		gstRate = plans.IndiaGSTRate
+		gstRate = plans.GSTRate()
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"key_id":          h.Cfg.KeyID,
@@ -494,7 +494,7 @@ func (h *Handler) DedicatedIP(w http.ResponseWriter, r *http.Request) {
 	base, gst, total := plans.DedicatedIPPrice(currency)
 	gstRate := 0
 	if currency == plans.CurrencyINR {
-		gstRate = plans.IndiaGSTRate
+		gstRate = plans.GSTRate()
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"key_id":          h.Cfg.KeyID,

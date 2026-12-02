@@ -27,3 +27,15 @@ export function planTone(plan: string): 'neutral' | 'accent' | 'green' {
   if (plan === 'free' || plan === 'trial') return 'neutral';
   return 'accent';
 }
+
+export const INDIA_GST_RATE = 0;
+
+export const INR_LABEL = INDIA_GST_RATE > 0 ? `India (INR + ${INDIA_GST_RATE}% GST)` : 'India (INR)';
+
+export function indiaGST(base: number): number {
+  return Math.floor((base * INDIA_GST_RATE) / 100);
+}
+
+export function inrWithTax(amount: string): string {
+  return INDIA_GST_RATE > 0 ? `${amount} + GST` : amount;
+}

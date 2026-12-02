@@ -213,6 +213,22 @@ func IsPaid(plan string) bool {
 	return For(plan).Paid
 }
 
+var ChargeIndiaGST bool
+
+func IndiaGST(base int) int {
+	if !ChargeIndiaGST {
+		return 0
+	}
+	return (base * IndiaGSTRate) / 100
+}
+
+func GSTRate() int {
+	if !ChargeIndiaGST {
+		return 0
+	}
+	return IndiaGSTRate
+}
+
 // Price computes base, GST, and total minor units (cents or paise) for a plan, cycle, and currency.
 const MaxOverageMultiple = 2
 
@@ -237,7 +253,7 @@ func Price(plan, cycle, currency string) (base, gst, total int) {
 		} else {
 			base = s.MonthlyINRBasePaise
 		}
-		gst = (base * IndiaGSTRate) / 100
+		gst = IndiaGST(base)
 		return base, gst, base + gst
 	}
 	if cycle == CycleYearly {
@@ -253,7 +269,7 @@ func DedicatedIPPrice(currency string) (base, gst, total int) {
 	s := catalog[PlanScale]
 	if currency == CurrencyINR {
 		base = s.DedicatedIPINRPaise
-		gst = (base * IndiaGSTRate) / 100
+		gst = IndiaGST(base)
 		return base, gst, base + gst
 	}
 	return s.DedicatedIPUSDCents, 0, s.DedicatedIPUSDCents
@@ -268,7 +284,7 @@ func OverageCharge(plan, currency string, extraEmails int) (units, base, gst, to
 	units = (extraEmails + 999) / 1000
 	if currency == CurrencyINR {
 		base = units * s.OverageINRPer1kPaise
-		gst = (base * IndiaGSTRate) / 100
+		gst = IndiaGST(base)
 		return units, base, gst, base + gst
 	}
 	base = units * s.OverageUSDPer1kCents

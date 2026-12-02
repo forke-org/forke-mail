@@ -8,6 +8,7 @@
  * commercial license from Forke Inc. is strictly prohibited.
  */
 
+import { INDIA_GST_RATE, INR_LABEL, indiaGST, inrWithTax } from '../lib/plans';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
 import Link from 'next/link';
@@ -54,7 +55,7 @@ export default function Pricing() {
     if (currency === 'INR') {
       const base = cycle === 'yearly' ? p.yearly_inr_base_paise : p.monthly_inr_base_paise;
       const fullYearBase = cycle === 'yearly' ? p.monthly_inr_base_paise * 12 : 0;
-      const gst = Math.floor((base * 18) / 100);
+      const gst = indiaGST(base);
       return { base, fullYearBase, gst, total: base + gst };
     }
     const base = cycle === 'yearly' ? p.yearly_usd_cents : p.monthly_usd_cents;
@@ -63,8 +64,8 @@ export default function Pricing() {
   };
 
   const currencyOrder: Array<{ id: 'INR' | 'USD'; label: string }> = indiaFirst
-    ? [{ id: 'INR', label: 'India (INR + 18% GST)' }, { id: 'USD', label: 'USD ($)' }]
-    : [{ id: 'USD', label: 'USD ($)' }, { id: 'INR', label: 'India (INR + 18% GST)' }];
+    ? [{ id: 'INR', label: INR_LABEL }, { id: 'USD', label: 'USD ($)' }]
+    : [{ id: 'USD', label: 'USD ($)' }, { id: 'INR', label: INR_LABEL }];
 
   return (
     <div className="min-h-screen bg-bg text-ink">
@@ -128,9 +129,9 @@ export default function Pricing() {
                     <span className="text-xs text-muted">/ {cycle === 'yearly' ? 'year' : 'mo'}</span>
                   </div>
                   <p className="mt-1 text-xs text-muted">
-                    {p.paid && currency === 'INR'
-                      ? `+ 18% GST (${formatMoney(amt.gst, 'INR')}) = ${formatMoney(amt.total, 'INR')}`
-                      : p.paid ? 'Exclusive of applicable taxes' : 'Free forever'}
+                    {p.paid && currency === 'INR' && amt.gst > 0
+                      ? `+ ${INDIA_GST_RATE}% GST (${formatMoney(amt.gst, 'INR')}) = ${formatMoney(amt.total, 'INR')}`
+                      : p.paid ? (currency === 'INR' ? 'Billed in INR' : 'Exclusive of applicable taxes') : 'Free forever'}
                   </p>
                   <ul className="mt-5 flex flex-col gap-2 border-t border-line pt-4 text-xs text-ink-2">
                     <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />{number(p.monthly_emails)} emails / month</li>
@@ -143,7 +144,7 @@ export default function Pricing() {
                       <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />Extra emails: {currency === 'INR' ? '₹70' : '$0.70'} / 1,000</li>
                     ) : null}
                     {p.dedicated_ip_eligible ? (
-                      <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />Dedicated IP: {currency === 'INR' ? '₹3,000/mo + GST' : '$30/mo'}</li>
+                      <li className="flex items-center gap-2"><Check className="size-3.5 text-accent" />Dedicated IP: {currency === 'INR' ? inrWithTax('₹3,000/mo') : '$30/mo'}</li>
                     ) : null}
                   </ul>
                 </div>
