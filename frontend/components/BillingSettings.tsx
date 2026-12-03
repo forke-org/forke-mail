@@ -10,8 +10,8 @@
 
 import { planLabel, planTone, INDIA_GST_RATE, INR_LABEL, indiaGST, inrWithTax } from '../lib/plans';
 import clsx from 'clsx';
-import { Check, CreditCard, Download, Globe, Receipt, Server, ShieldCheck } from 'lucide-react';
-import { FormEvent, useEffect, useState } from 'react';
+import { Check, CreditCard, Download, Receipt, Server, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { api, describeError } from '../lib/api';
 import { formatDate, number } from '../lib/format';
 import { formatMoney, isIndiaVisitor, openRazorpayCheckout, type CheckoutSession, type RazorpayResponse } from '../lib/razorpay';
@@ -20,7 +20,7 @@ import { useSession } from '../lib/session';
 import { useToast } from '../lib/toast';
 import type { BillingState, PlanSpec } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
-import { Badge, Button, ButtonLink, Callout, Card, DefinitionRow, Field, FormError, Input, Loading, Meter } from './ui';
+import { Badge, Button, ButtonLink, Callout, Card, DefinitionRow, FormError, Loading, Meter } from './ui';
 
 function planAmount(plan: PlanSpec, cycle: 'monthly' | 'yearly', currency: 'USD' | 'INR') {
   if (!plan.paid || !plan.self_serve) return { base: 0, fullYearBase: 0, gst: 0, total: 0 };
@@ -47,11 +47,8 @@ export default function BillingSettings() {
   const [state, reload] = useLoad(() => api<BillingState>('GET', '/api/billing'), []);
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [currency, setCurrency] = useState<'USD' | 'INR'>('USD');
-  const [country, setCountry] = useState('');
-  const [gstin, setGstin] = useState('');
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [addonBlocks, setAddonBlocks] = useState(1);
-  const [savingTax, setSavingTax] = useState(false);
   const [error, setError] = useState('');
   const [review, setReview] = useState<{ session: CheckoutSession; onPaid: (resp: RazorpayResponse) => Promise<void> } | null>(null);
 
@@ -59,14 +56,11 @@ export default function BillingSettings() {
     if (!state.data) return;
     setCycle(state.data.billing_cycle || 'monthly');
     const indiaVisitor = isIndiaVisitor(state.data.billing_country || state.data.detected_country);
-    const resolvedCountry = state.data.billing_country || (indiaVisitor ? 'IN' : '');
-    setCountry(resolvedCountry);
     if (state.data.has_subscription && state.data.billing_currency) {
       setCurrency(state.data.billing_currency);
     } else {
       setCurrency(indiaVisitor ? 'INR' : 'USD');
     }
-    setGstin(state.data.gstin || '');
   }, [state.data]);
 
   if (state.error) return <Card><p className="text-sm text-danger">{state.error}</p></Card>;
@@ -104,28 +98,6 @@ export default function BillingSettings() {
     ? [{ id: 'INR', label: INR_LABEL }, { id: 'USD', label: 'International (USD)' }]
     : [{ id: 'USD', label: 'International (USD)' }, { id: 'INR', label: INR_LABEL }];
 
-  const saveTax = async (e: FormEvent) => {
-    e.preventDefault();
-    setSavingTax(true);
-    setError('');
-    try {
-      const res = await api<{ country: string; gstin: string; currency: 'USD' | 'INR' }>('PUT', '/api/billing/tax', {
-        country: country.trim().toUpperCase(),
-        gstin: gstin.trim().toUpperCase(),
-      });
-      setCountry(res.country);
-      setGstin(res.gstin);
-      setCurrency(res.country === 'IN' ? 'INR' : currency);
-      toast('Billing & tax settings saved.', 'success');
-      reload();
-    } catch (err) {
-      setError(describeError(err));
-    } finally {
-      setSavingTax(false);
-    }
-  };
-
-
   const subscribe = async (planId: string) => {
     setBusyPlan(planId);
     setError('');
@@ -134,8 +106,8 @@ export default function BillingSettings() {
         plan: planId,
         cycle,
         currency,
-        country: country.trim().toUpperCase(),
-        gstin: gstin.trim().toUpperCase(),
+        country: d.billing_country || (indiaFirst ? 'IN' : ''),
+        gstin: d.gstin,
       });
       setReview({
         session,
@@ -452,28 +424,6 @@ export default function BillingSettings() {
           </div>
         </Card>
       ) : null}
-
-      <Card title="Billing region & tax details" icon={Globe} description={INDIA_GST_RATE > 0 ? `Customers in India are billed in INR with ${INDIA_GST_RATE}% GST shown separately; international customers are billed in USD.` : 'Customers in India are billed in INR; international customers are billed in USD.'}>
-        <form onSubmit={saveTax} className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-end">
-          <Field label="Country code" hint="2-letter ISO (IN, US, GB...)">
-            <Input
-              maxLength={2}
-              value={country}
-              disabled={!canManage}
-              onChange={(e) => {
-                const next = e.target.value.toUpperCase();
-                setCountry(next);
-                if (next === 'IN') setCurrency('INR');
-              }}
-              placeholder="IN"
-            />
-          </Field>
-          <Field label="GSTIN (optional, India)" hint="Shown on your invoices if provided.">
-            <Input value={gstin} disabled={!canManage} onChange={(e) => setGstin(e.target.value.toUpperCase())} placeholder="22AAAAA0000A1Z5" />
-          </Field>
-          {canManage ? <Button type="submit" loading={savingTax}>Save tax info</Button> : null}
-        </form>
-      </Card>
 
       <FormError>{error}</FormError>
 
