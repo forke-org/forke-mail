@@ -1,0 +1,82 @@
+/* Copyright (c) 2026 Forke Inc. (https://www.forke.space/)
+ * Source-Available License (Non-Commercial / Fair Source).
+ * Open for inspection, learning, and non-commercial development.
+ * Commercial use, hosting, or resale without authorization is strictly prohibited.
+ */
+
+.forke-cookie-panel,
+.forke-cookie-settings {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 55;
+  border: 1px solid #3a3634;
+  background: #171615;
+  color: #f4f4f5;
+  font: inherit;
+}
+
+.forke-cookie-panel[hidden],
+.forke-cookie-settings[hidden] {
+  display: none;
+}
+
+.forke-cookie-panel {
+  box-sizing: border-box;
+  width: min(23rem, calc(100% - 2rem));
+  padding: 1rem;
+  border-radius: 0.75rem;
+  box-shadow: 0 0.75rem 2rem #0008;
+}
+
+.forke-cookie-panel h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.forke-cookie-panel p {
+  margin: 0.5rem 0;
+  color: #c1bcba;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.forke-cookie-panel a {
+  color: #ffad64;
+  font-size: 0.8rem;
+  text-decoration: underline;
+}
+
+.forke-cookie-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.forke-cookie-actions button,
+.forke-cookie-settings {
+  min-height: 2.25rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #514c49;
+  border-radius: 0.4rem;
+  color: #f4f4f5;
+  background-color: #22201f;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.forke-cookie-actions .forke-cookie-primary {
+  color: #1c1008;
+  border-color: #ff8d35;
+  background-color: #ff8d35;
+  font-weight: 600;
+}
+
+.forke-cookie-panel :focus-visible,
+.forke-cookie-settings:focus-visible {
+  outline: 2px solid #ffad64;
+  outline-offset: 2px;
+}
