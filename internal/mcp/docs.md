@@ -312,5 +312,12 @@ await fetch("https://mail.forke.space/api/transactional", {
 - Connectors in the dashboard: https://mail.forke.space/connectors/
 - Full docs: https://www.forke.space/docs/forke-mail
 - Machine-readable docs: https://mail.forke.space/llms.txt
+- Full Mail guide: https://mail.forke.space/llms-full.txt
+- OpenAPI specification: https://mail.forke.space/openapi.json
+- API catalog: https://mail.forke.space/.well-known/api-catalog
+- Agent skill: https://mail.forke.space/skill.md
+- Setup prompt: https://mail.forke.space/setup-prompt.md
+- Agent skills index: https://mail.forke.space/.well-known/agent-skills/index.json
+- MCP server card: https://mail.forke.space/.well-known/mcp/server-card.json
 - Status: https://status.forke.space
 - Support: support@forke.space

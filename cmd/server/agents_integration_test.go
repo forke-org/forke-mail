@@ -8,6 +8,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -147,10 +148,31 @@ func TestAgentsOAuthAndMCP(t *testing.T) {
 	if w := f.raw(httptest.NewRequest("GET", "/.well-known/oauth-authorization-server", nil)); !strings.Contains(w.Body.String(), "code_challenge_methods_supported") {
 		t.Fatalf("metadata %s", w.Body)
 	}
-	for path, want := range map[string]string{"/llms.txt": "confirm_token", "/llms-full.txt": "confirm_token", "/robots.txt": "Sitemap:", "/sitemap.xml": "/pricing/", "/.well-known/mcp.json": "streamable-http"} {
+	for path, want := range map[string]string{
+		"/llms.txt":                            "confirm_token",
+		"/llms-full.txt":                       "confirm_token",
+		"/robots.txt":                          "/.well-known/api-catalog",
+		"/sitemap.xml":                         "/pricing/",
+		"/openapi.json":                        "\"openapi\": \"3.1.0\"",
+		"/skill.md":                            "name: forke-mail",
+		"/setup-prompt.md":                     "FORKE_MAIL_API_KEY",
+		"/.well-known/mcp.json":                "streamable-http",
+		"/.well-known/mcp/server-card.json":    "\"transport\":\"http\"",
+		"/.well-known/api-catalog":             "application/vnd.oai.openapi+json",
+		"/.well-known/agent-skills/index.json": "schemas.agentskills.io/discovery/0.2.0/schema.json",
+	} {
 		if w := f.raw(httptest.NewRequest("GET", path, nil)); w.Code != 200 || !strings.Contains(w.Body.String(), want) {
 			t.Fatalf("%s %d %s", path, w.Code, w.Body.String()[:min(300, w.Body.Len())])
 		}
+	}
+	var spec map[string]any
+	if w := f.raw(httptest.NewRequest("GET", "/openapi.json", nil)); json.Unmarshal(w.Body.Bytes(), &spec) != nil || spec["openapi"] != "3.1.0" {
+		t.Fatalf("invalid openapi.json: %v", spec)
+	}
+	skillResp := f.raw(httptest.NewRequest("GET", "/skill.md", nil))
+	skillSum := sha256.Sum256(skillResp.Body.Bytes())
+	if w := f.raw(httptest.NewRequest("GET", "/.well-known/agent-skills/index.json", nil)); !strings.Contains(w.Body.String(), "sha256:"+hex.EncodeToString(skillSum[:])) {
+		t.Fatalf("agent-skills digest mismatch: %s", w.Body.String())
 	}
 	if w := f.raw(httptest.NewRequest("GET", "/docs/agents/", nil)); w.Code != 301 || w.Header().Get("Location") != "https://www.forke.space/docs/forke-mail" {
 		t.Fatalf("docs redirect %d %s", w.Code, w.Header().Get("Location"))

@@ -1,0 +1,959 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Forke Mail API",
+    "version": "1.1.0",
+    "description": "Email API for developers and AI agents: transactional email, templates, contacts, events, segments, workflows, broadcasts, domains, webhooks, and analytics delivered through Amazon SES.",
+    "contact": {
+      "name": "Forke Inc.",
+      "url": "https://www.forke.space/docs/forke-mail-api",
+      "email": "support@forke.space"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://mail.forke.space",
+      "description": "Production"
+    }
+  ],
+  "security": [
+    { "BearerKey": [] },
+    { "DashboardSession": [] }
+  ],
+  "paths": {
+    "/api/public/pricing": {
+      "get": {
+        "operationId": "getPublicPricing",
+        "summary": "Public plan catalog and currency metadata",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Current plan catalog, GST rate, currency readiness, and detected country",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PublicPricing" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/status": {
+      "get": {
+        "operationId": "getPublicStatus",
+        "summary": "Public service health and delivery component status",
+        "security": [],
+        "responses": {
+          "200": { "description": "Delivery windows and component status for transactional, broadcasts, workflows, webhooks, email_events, and smtp" }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "getAccount",
+        "summary": "Current workspace, plan limits, verified identities, and rate limits",
+        "responses": {
+          "200": { "description": "Workspace plan, quotas, verified sending identities, and limits" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/transactional": {
+      "post": {
+        "operationId": "sendTransactional",
+        "summary": "Enqueue a transactional email",
+        "description": "Native canonical transactional send. Accepts session, full_access, or sending_access keys (including fm_test_ keys). Keyless matching content deduplicates for 60 seconds; Idempotency-Key replays for 24 hours. Reusing an Idempotency-Key with a different payload returns 409 idempotency_key_reused.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[!-~]+$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TransactionalRequest" },
+              "example": {
+                "to": "ada@example.com",
+                "from_name": "Acme",
+                "from_address": "hi@acme.com",
+                "subject": "Welcome to Acme",
+                "template": "welcome",
+                "data": { "name": "Ada" },
+                "track_opens": true,
+                "track_clicks": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted durable message (status queued or test)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TransactionalMessage" }
+              }
+            }
+          },
+          "200": {
+            "description": "Idempotent or duplicate-content replay",
+            "headers": {
+              "Idempotent-Replayed": { "schema": { "const": "true" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TransactionalMessage" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "get": {
+        "operationId": "listTransactional",
+        "summary": "List transactional messages",
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["queued", "sending", "sent", "failed", "test"] } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workspace transactional message metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messages": { "type": "array", "items": { "$ref": "#/components/schemas/TransactionalMessage" } }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/transactional/stats": {
+      "get": {
+        "operationId": "transactionalStats",
+        "summary": "24-hour transactional counts and dispatch latency percentiles",
+        "responses": {
+          "200": { "description": "Window totals, delivery/bounce/open/click counts, and dispatch p50/p95/p99/max milliseconds" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/transactional/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "get": {
+        "operationId": "getTransactional",
+        "summary": "Get transactional message details and delivery timeline",
+        "responses": {
+          "200": {
+            "description": "Message detail including html, text, and timeline events",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TransactionalMessage" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/emails": {
+      "post": {
+        "operationId": "enqueueTransactionalEmailCompat",
+        "summary": "Compatibility transactional send endpoint",
+        "description": "Compatibility adapter over the canonical transactional service. Requires Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[!-~]+$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["from", "to", "subject"],
+                "anyOf": [{ "required": ["html"] }, { "required": ["text"] }],
+                "properties": {
+                  "from": { "type": "string", "format": "email" },
+                  "to": { "type": "string", "format": "email" },
+                  "subject": { "type": "string", "minLength": 1, "maxLength": 256 },
+                  "html": { "type": "string", "minLength": 1 },
+                  "text": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted message ID and mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "status", "mode"],
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "status": { "const": "queued" },
+                    "mode": { "const": "engine" }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/templates": {
+      "get": {
+        "operationId": "listTemplates",
+        "summary": "List reusable email templates",
+        "responses": {
+          "200": { "description": "Workspace templates" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createTemplate",
+        "summary": "Create a reusable email template",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TemplateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Created template" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/templates/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "get": {
+        "operationId": "getTemplate",
+        "summary": "Get a template",
+        "responses": {
+          "200": { "description": "Template details and extracted variables" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateTemplate",
+        "summary": "Update a template",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TemplateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated template" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTemplate",
+        "summary": "Delete a template",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/contacts": {
+      "get": {
+        "operationId": "listContacts",
+        "summary": "List contacts",
+        "parameters": [
+          { "name": "search", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["active", "unsubscribed", "bounced", "complained", "invalid"] } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0 } }
+        ],
+        "responses": {
+          "200": { "description": "Paginated contacts" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/contacts/import": {
+      "post": {
+        "operationId": "importContacts",
+        "summary": "Import contacts from CSV",
+        "responses": {
+          "200": { "description": "Import summary; suppressed addresses and risky addresses are filtered" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/contacts/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "delete": {
+        "operationId": "deleteContact",
+        "summary": "Delete a contact",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/tags": {
+      "get": {
+        "operationId": "listTags",
+        "summary": "List contact tags",
+        "responses": {
+          "200": { "description": "Workspace tags" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createTag",
+        "summary": "Create a contact tag",
+        "responses": {
+          "201": { "description": "Created tag" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/events": {
+      "post": {
+        "operationId": "trackEvent",
+        "summary": "Upsert a contact, record an event, and trigger matching workflows",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "event"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" },
+                  "event": { "type": "string" },
+                  "data": { "type": "object", "additionalProperties": true },
+                  "tags": { "type": "array", "items": { "type": "string" } },
+                  "contact": {
+                    "type": "object",
+                    "properties": {
+                      "first_name": { "type": "string" },
+                      "last_name": { "type": "string" },
+                      "data": { "type": "object", "additionalProperties": true }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Event recorded and matching workflows started" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/segments": {
+      "get": {
+        "operationId": "listSegments",
+        "summary": "List dynamic contact segments",
+        "responses": {
+          "200": { "description": "Workspace segments" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createSegment",
+        "summary": "Create a contact segment",
+        "responses": {
+          "201": { "description": "Created segment" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/segments/preview": {
+      "post": {
+        "operationId": "previewSegment",
+        "summary": "Preview segment membership count without saving",
+        "responses": {
+          "200": { "description": "Matching contact count" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/forke-mail/broadcasts": {
+      "post": {
+        "operationId": "createBroadcast",
+        "summary": "Create a broadcast draft",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["from", "subject"],
+                "properties": {
+                  "from": { "type": "string" },
+                  "subject": { "type": "string" },
+                  "html": { "type": "string" },
+                  "text": { "type": "string" },
+                  "template": { "type": "string" },
+                  "data": { "type": "object", "additionalProperties": { "type": "string" } },
+                  "segment": { "type": "string" },
+                  "audience_id": { "type": "string" },
+                  "topic": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Created broadcast draft" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/forke-mail/broadcasts/{id}/send": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "post": {
+        "operationId": "sendBroadcast",
+        "summary": "Launch a broadcast",
+        "responses": {
+          "200": { "description": "Broadcast launched" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/workflows": {
+      "get": {
+        "operationId": "listWorkflows",
+        "summary": "List event-driven workflows",
+        "responses": {
+          "200": { "description": "Workspace workflows" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createWorkflow",
+        "summary": "Create a workflow",
+        "responses": {
+          "201": { "description": "Created workflow" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/workflows/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "get": {
+        "operationId": "getWorkflow",
+        "summary": "Get a workflow",
+        "responses": {
+          "200": { "description": "Workflow details" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateWorkflow",
+        "summary": "Update a workflow",
+        "responses": {
+          "200": { "description": "Updated workflow" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWorkflow",
+        "summary": "Delete a workflow",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/workflows/{id}/runs": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "get": {
+        "operationId": "listWorkflowRuns",
+        "summary": "List workflow runs",
+        "responses": {
+          "200": { "description": "Workflow execution runs" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/domains": {
+      "get": {
+        "operationId": "listDomains",
+        "summary": "List workspace sending identities",
+        "responses": {
+          "200": { "description": "Workspace domains and single-address identities" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createDomain",
+        "summary": "Add a sending domain or address",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "kind": { "type": "string", "enum": ["domain", "email"], "default": "domain" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Identity created with DKIM, SPF, and DMARC guidance" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/domains/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "delete": {
+        "operationId": "deleteDomain",
+        "summary": "Remove a sending identity",
+        "responses": {
+          "204": { "description": "Removed identity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/domains/{id}/verify": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "post": {
+        "operationId": "verifyDomain",
+        "summary": "Refresh provider verification status for a sending identity",
+        "responses": {
+          "200": { "description": "Updated identity verification status" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/domains/{id}/dns": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ID" },
+        { "name": "mail_from", "in": "query", "schema": { "type": "string" }, "description": "Optional MAIL FROM subdomain for DNS preview" }
+      ],
+      "get": {
+        "operationId": "inspectDomainDNS",
+        "summary": "Inspect live DKIM, SPF, DMARC, and optional MAIL FROM DNS records",
+        "responses": {
+          "200": { "description": "Expected and observed DNS records" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/webhooks": {
+      "get": {
+        "operationId": "listWebhooks",
+        "summary": "List webhook endpoints",
+        "responses": {
+          "200": { "description": "Workspace webhook endpoint metadata without signing secrets" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createWebhook",
+        "summary": "Create a webhook endpoint",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WebhookCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Endpoint metadata and one-time HMAC signing secret" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/webhooks/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "patch": {
+        "operationId": "updateWebhook",
+        "summary": "Update a webhook endpoint",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "url": { "type": "string", "format": "uri" },
+                  "events": { "$ref": "#/components/schemas/Events" },
+                  "enabled": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated webhook metadata" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWebhook",
+        "summary": "Delete a webhook endpoint",
+        "responses": {
+          "204": { "description": "Endpoint and delivery history removed" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/webhooks/{id}/rotate": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "post": {
+        "operationId": "rotateWebhookSecret",
+        "summary": "Rotate webhook HMAC signing secret",
+        "responses": {
+          "201": { "description": "New one-time signing secret and incremented secret_version" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/webhooks/{id}/deliveries": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ID" },
+        { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 } },
+        { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+      ],
+      "get": {
+        "operationId": "listWebhookDeliveries",
+        "summary": "List webhook delivery attempts",
+        "responses": {
+          "200": { "description": "Delivery statuses, attempts, and response codes" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/analytics": {
+      "get": {
+        "operationId": "getAnalytics",
+        "summary": "Get send, delivery, bounce, open, and click analytics",
+        "parameters": [
+          { "name": "days", "in": "query", "schema": { "type": "integer", "enum": [1, 7, 30, 90], "default": 7 } },
+          { "name": "stream", "in": "query", "schema": { "type": "string", "enum": ["all", "transactional", "broadcast"], "default": "all" } }
+        ],
+        "responses": {
+          "200": { "description": "Period totals, previous period comparison, daily series, and stream split" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/deliveries": {
+      "get": {
+        "operationId": "listDeliveries",
+        "summary": "Search transactional and broadcast deliveries",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } },
+          { "name": "kind", "in": "query", "schema": { "type": "string", "enum": ["all", "transactional", "broadcast"] } }
+        ],
+        "responses": {
+          "200": { "description": "Matching delivery records" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/suppressions": {
+      "get": {
+        "operationId": "listSuppressions",
+        "summary": "List suppressed recipient addresses",
+        "responses": {
+          "200": { "description": "Workspace suppressions" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createSuppression",
+        "summary": "Manually suppress an email address",
+        "responses": {
+          "201": { "description": "Created suppression" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/suppressions/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "delete": {
+        "operationId": "deleteSuppression",
+        "summary": "Remove a suppression and reactivate the contact",
+        "responses": {
+          "204": { "description": "Removed" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/keys": {
+      "get": {
+        "operationId": "listKeys",
+        "summary": "List workspace API key metadata",
+        "security": [{ "DashboardSession": [] }],
+        "responses": {
+          "200": { "description": "Key metadata without raw keys or hashes" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createKey",
+        "summary": "Create a workspace API key",
+        "security": [{ "DashboardSession": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "scope", "password"],
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "scope": { "type": "string", "enum": ["sending_access", "full_access"] },
+                  "mode": { "type": "string", "enum": ["live", "test"], "default": "live" },
+                  "password": { "type": "string", "writeOnly": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Metadata plus one-time API key" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/keys/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "delete": {
+        "operationId": "revokeKey",
+        "summary": "Revoke an API key",
+        "security": [{ "DashboardSession": [] }],
+        "responses": {
+          "204": { "description": "Revoked" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/keys/{id}/rotate": {
+      "parameters": [{ "$ref": "#/components/parameters/ID" }],
+      "post": {
+        "operationId": "rotateKey",
+        "summary": "Rotate an API key",
+        "security": [{ "DashboardSession": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["password"],
+                "properties": {
+                  "password": { "type": "string", "writeOnly": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "New one-time replacement key; previous key revoked" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/t/o/{token}": {
+      "parameters": [{ "name": "token", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": {
+        "operationId": "trackOpen",
+        "summary": "Signed transactional open tracking pixel",
+        "security": [],
+        "responses": {
+          "200": { "description": "Transparent GIF" }
+        }
+      }
+    },
+    "/t/c/{token}": {
+      "parameters": [{ "name": "token", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": {
+        "operationId": "trackClick",
+        "summary": "Signed transactional click tracking redirect",
+        "security": [],
+        "responses": {
+          "302": { "description": "Redirect to signed HTTP or HTTPS target" },
+          "404": { "description": "Invalid token" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "fm_live_ or fm_test_ API key"
+      },
+      "DashboardSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "fm_session"
+      }
+    },
+    "parameters": {
+      "ID": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error response with snake_case error code",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["error"],
+              "properties": {
+                "error": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "TransactionalRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["to", "from_address"],
+        "properties": {
+          "to": { "type": "string", "format": "email" },
+          "from_address": { "type": "string", "format": "email" },
+          "from_name": { "type": "string", "maxLength": 100 },
+          "reply_to": { "type": "string", "format": "email" },
+          "subject": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "html": { "type": "string", "description": "Up to 256 KiB UTF-8" },
+          "text": { "type": "string", "description": "Up to 256 KiB UTF-8" },
+          "template": { "type": "string", "description": "Template name" },
+          "template_id": { "type": "string", "format": "uuid", "description": "Template UUID" },
+          "data": { "type": "object", "additionalProperties": { "type": "string" } },
+          "track_opens": { "type": "boolean", "default": false },
+          "track_clicks": { "type": "boolean", "default": false },
+          "tags": {
+            "type": "object",
+            "maxProperties": 10,
+            "propertyNames": { "pattern": "^[A-Za-z0-9_-]+$", "maxLength": 64 },
+            "additionalProperties": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "maxLength": 64 }
+          }
+        }
+      },
+      "TransactionalMessage": {
+        "type": "object",
+        "required": ["id", "status", "to", "from_address", "subject"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["queued", "sending", "sent", "failed", "test"] },
+          "to": { "type": "string", "format": "email" },
+          "from_address": { "type": "string", "format": "email" },
+          "from_name": { "type": "string" },
+          "subject": { "type": "string" },
+          "replayed": { "type": "string", "enum": ["idempotency_key", "duplicate_content"] },
+          "attempts": { "type": "integer" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "dispatch_ms": { "type": ["number", "null"] },
+          "track_opens": { "type": "boolean" },
+          "track_clicks": { "type": "boolean" },
+          "open_count": { "type": "integer" },
+          "click_count": { "type": "integer" }
+        }
+      },
+      "TemplateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "subject"],
+        "properties": {
+          "name": { "type": "string" },
+          "kind": { "type": "string", "enum": ["transactional", "marketing"] },
+          "subject": { "type": "string" },
+          "html": { "type": "string" },
+          "text": { "type": "string" }
+        }
+      },
+      "WebhookCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "events"],
+        "properties": {
+          "url": { "type": "string", "format": "uri", "maxLength": 2048 },
+          "events": { "$ref": "#/components/schemas/Events" }
+        }
+      },
+      "Events": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 13,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "enum": [
+            "email.queued",
+            "email.sent",
+            "email.delivered",
+            "email.bounced",
+            "email.soft_bounced",
+            "email.complained",
+            "email.unsubscribed",
+            "email.failed",
+            "email.rejected",
+            "email.delayed",
+            "email.opened",
+            "email.clicked",
+            "workspace.sending_paused"
+          ]
+        }
+      },
+      "PublicPricing": {
+        "type": "object",
+        "properties": {
+          "plans": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "gst_rate": { "type": "number" },
+          "inr_ready": { "type": "boolean" },
+          "usd_ready": { "type": "boolean" },
+          "detected_country": { "type": "string" },
+          "default_currency": { "type": "string", "enum": ["USD", "INR"] }
+        }
+      }
+    }
+  }
+}
