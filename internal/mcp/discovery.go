@@ -40,6 +40,7 @@ func toolsMarkdown() string {
 func (h *Handler) LLMs(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.Header().Set("Link", "</llms-full.txt>; rel=\"llms-full-txt\"")
 	_, _ = w.Write([]byte(Guide))
 }
 
@@ -56,6 +57,7 @@ Allow: /cookie-preferences.js
 Allow: /cookie-preferences.css
 Allow: /sitemap.xml
 Allow: /llms.txt
+Allow: /llms-full.txt
 Allow: /install.sh
 Allow: /.well-known/mcp.json
 Disallow: /
