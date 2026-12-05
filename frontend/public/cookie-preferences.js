@@ -27,6 +27,7 @@
       }
     }
     sync()
+    window.dispatchEvent(new Event('forke-analytics-preference'))
   }
 
   function button(text, action, primary = false) {
@@ -38,20 +39,11 @@
     return element
   }
 
-  const settingsButton = button('Cookie settings', open)
-  settingsButton.className = 'forke-cookie-settings'
-  settingsButton.hidden = true
-  settingsButton.setAttribute('aria-controls', 'forke-cookie-preferences')
-
   const panel = document.createElement('section')
   panel.className = 'forke-cookie-panel'
   panel.id = 'forke-cookie-preferences'
   panel.hidden = true
   panel.setAttribute('aria-labelledby', 'forke-cookie-title')
-  panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && choice()) close()
-  })
-
   const heading = document.createElement('h2')
   heading.id = 'forke-cookie-title'
   heading.textContent = 'Cookie preferences'
@@ -62,39 +54,19 @@
   privacy.textContent = 'Privacy policy'
   const actions = document.createElement('div')
   actions.className = 'forke-cookie-actions'
-  const decline = button('Decline analytics', () => {
-    save('declined')
-    close()
-  })
-  const accept = button('Allow analytics', () => {
-    save('accepted')
-    close()
-  }, true)
+  const decline = button('Decline analytics', () => save('declined'))
+  const accept = button('Allow analytics', () => save('accepted'), true)
   actions.append(decline, accept)
   panel.append(heading, copy, privacy, actions)
-  document.body.append(panel, settingsButton)
-
-  function open() {
-    panel.hidden = false
-    settingsButton.hidden = true
-    settingsButton.setAttribute('aria-expanded', 'true')
-    decline.focus({ preventScroll: true })
-  }
-
-  function close() {
-    sync()
-    settingsButton.focus({ preventScroll: true })
-  }
+  document.body.append(panel)
 
   function sync() {
     const value = choice()
-    const decided = value === 'accepted' || value === 'declined'
-    panel.hidden = decided
-    settingsButton.hidden = !decided
-    settingsButton.setAttribute('aria-expanded', String(!decided))
+    panel.hidden = value === 'accepted' || value === 'declined'
   }
 
   window.addEventListener('focus', sync)
   window.addEventListener('pageshow', sync)
+  window.addEventListener('forke-analytics-preference', sync)
   sync()
 })()

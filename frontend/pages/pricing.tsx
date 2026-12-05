@@ -12,6 +12,7 @@ import { INDIA_GST_RATE, INR_LABEL, indiaGST, inrWithTax } from '../lib/plans';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
 import Link from 'next/link';
+import Head from 'next/head';
 import { useEffect, useState } from 'react';
 import Logo from '../components/Logo';
 import { formatMoney, isIndiaVisitor } from '../lib/razorpay';
@@ -69,6 +70,11 @@ export default function Pricing() {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
+      <Head>
+        <title>Forke Mail Pricing | Email API and Broadcasts</title>
+        <meta name="description" content="Compare Forke Mail plans, monthly and annual prices, email allowances, seats, domains, and prepaid extra email charges." />
+        <link rel="canonical" href="https://mail.forke.space/pricing/" />
+      </Head>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link href="/login/" className="inline-flex items-center gap-2"><Logo /></Link>
