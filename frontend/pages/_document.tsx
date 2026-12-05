@@ -14,6 +14,8 @@ export default function Document() {
   return (
     <Html lang="en">
       <Head>
+        <link rel="stylesheet" href="/cookie-preferences.css" />
+        <script src="/cookie-preferences.js" defer />
         <link rel="icon" href="/forke-mark.png" type="image/png" />
         <meta name="theme-color" content="#151414" />
       </Head>
