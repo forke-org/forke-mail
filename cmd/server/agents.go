@@ -42,6 +42,7 @@ func registerAgentRoutes(r chi.Router, cfg config.Config, pool *pgxpool.Pool, au
 	r.Group(func(pub chi.Router) {
 		pub.Use(publicLimit)
 		pub.Get("/llms.txt", m.LLMs)
+		pub.Get("/llms-full.txt", m.LLMs)
 		pub.Get("/install.sh", m.Install)
 		pub.Get("/robots.txt", m.Robots)
 		pub.Get("/sitemap.xml", m.Sitemap)

@@ -147,7 +147,7 @@ func TestAgentsOAuthAndMCP(t *testing.T) {
 	if w := f.raw(httptest.NewRequest("GET", "/.well-known/oauth-authorization-server", nil)); !strings.Contains(w.Body.String(), "code_challenge_methods_supported") {
 		t.Fatalf("metadata %s", w.Body)
 	}
-	for path, want := range map[string]string{"/llms.txt": "confirm_token", "/robots.txt": "Sitemap:", "/sitemap.xml": "/pricing/", "/.well-known/mcp.json": "streamable-http"} {
+	for path, want := range map[string]string{"/llms.txt": "confirm_token", "/llms-full.txt": "confirm_token", "/robots.txt": "Sitemap:", "/sitemap.xml": "/pricing/", "/.well-known/mcp.json": "streamable-http"} {
 		if w := f.raw(httptest.NewRequest("GET", path, nil)); w.Code != 200 || !strings.Contains(w.Body.String(), want) {
 			t.Fatalf("%s %d %s", path, w.Code, w.Body.String()[:min(300, w.Body.Len())])
 		}
