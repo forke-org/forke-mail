@@ -50,6 +50,8 @@ function Shell({ Component, pageProps }: AppProps) {
   const redirecting = (status === 'signedOut' && !isPublic) || (status === 'signedIn' && isPublic);
   const ready = status !== 'loading' && !redirecting;
 
+  if (router.pathname === '/pricing' && status !== 'signedIn') return <Component {...pageProps} />;
+
   // What the page shows once the session is known. Kept separate from the loader so the
   // loader always sits at the same spot in the tree: if it moved between branches, React
   // would remount it mid-drawing and the animation would jump back to the start.

@@ -4,8 +4,7 @@
  * Commercial use, hosting, or resale without authorization is strictly prohibited.
  */
 
-.forke-cookie-panel,
-.forke-cookie-settings {
+.forke-cookie-panel {
   position: fixed;
   bottom: max(1rem, env(safe-area-inset-bottom));
   right: max(1rem, env(safe-area-inset-right));
@@ -16,8 +15,7 @@
   font: inherit;
 }
 
-.forke-cookie-panel[hidden],
-.forke-cookie-settings[hidden] {
+.forke-cookie-panel[hidden] {
   display: none;
 }
 
@@ -55,8 +53,7 @@
   margin-top: 1rem;
 }
 
-.forke-cookie-actions button,
-.forke-cookie-settings {
+.forke-cookie-actions button {
   min-height: 2.25rem;
   padding: 0.4rem 0.65rem;
   border: 1px solid #514c49;
@@ -75,8 +72,7 @@
   font-weight: 600;
 }
 
-.forke-cookie-panel :focus-visible,
-.forke-cookie-settings:focus-visible {
+.forke-cookie-panel :focus-visible {
   outline: 2px solid #ffad64;
   outline-offset: 2px;
 }

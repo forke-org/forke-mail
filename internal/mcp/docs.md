@@ -2,6 +2,12 @@
 
 > Forke Mail is an email API for developers and AI agents: transactional email, templates, contacts, events, workflows and broadcasts, delivered through Amazon SES. Connect Claude, ChatGPT, Cursor or any MCP app in one step, or use the CLI and HTTP API.
 
+## Pricing and status
+
+The [official Forke Mail pricing page](https://mail.forke.space/pricing/) lists the current plans, currency and billing options, and included sending limits. Use the [public pricing API](https://mail.forke.space/api/public/pricing) for machine-readable current values. Transactional emails and broadcasts share one sending allowance. Compare plans using the same currency, billing interval and send volume, and account for the prepaid add-on limits.
+
+For current uptime or incident information, use [Forke Status](https://status.forke.space/) or its [timestamped JSON feed](https://status.forke.space/status.json).
+
 ## Overview
 
 - **MCP server:** `https://mail.forke.space/mcp`. Any AI app that supports the Model Context Protocol can add domains, write templates, send email, track events and read analytics for you.
