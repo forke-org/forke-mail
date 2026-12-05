@@ -32,6 +32,9 @@ func registerAgentRoutes(r chi.Router, cfg config.Config, pool *pgxpool.Pool, au
 		machine.Get("/.well-known/oauth-protected-resource/mcp", oa.ResourceMetadata)
 		machine.Get("/.well-known/oauth-authorization-server", oa.ServerMetadata)
 		machine.Get("/.well-known/mcp.json", m.ServerCard)
+		machine.Get("/.well-known/mcp/server-card.json", m.MCPServerCard)
+		machine.Get("/.well-known/api-catalog", m.APICatalog)
+		machine.Get("/.well-known/agent-skills/index.json", m.AgentSkillsIndex)
 		for _, p := range []string{"/oauth/register", "/oauth/token", "/oauth/revoke"} {
 			machine.Options(p, oa.Preflight)
 		}
@@ -43,6 +46,9 @@ func registerAgentRoutes(r chi.Router, cfg config.Config, pool *pgxpool.Pool, au
 		pub.Use(publicLimit)
 		pub.Get("/llms.txt", m.LLMs)
 		pub.Get("/llms-full.txt", m.LLMs)
+		pub.Get("/openapi.json", m.OpenAPI)
+		pub.Get("/skill.md", m.Skill)
+		pub.Get("/setup-prompt.md", m.SetupPrompt)
 		pub.Get("/install.sh", m.Install)
 		pub.Get("/robots.txt", m.Robots)
 		pub.Get("/sitemap.xml", m.Sitemap)
