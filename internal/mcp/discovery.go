@@ -49,6 +49,7 @@ func (h *Handler) Robots(w http.ResponseWriter, _ *http.Request) {
 Allow: /$
 Allow: /login/
 Allow: /pricing/
+Allow: /api/public/pricing$
 Allow: /_next/static/
 Allow: /forke-mark.png
 Allow: /cookie-preferences.js
