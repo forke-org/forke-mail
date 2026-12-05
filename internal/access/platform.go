@@ -160,6 +160,7 @@ func (p *Platform) Routes(r chi.Router) {
 	r.Group(func(g chi.Router) {
 		g.Use(p.Guard)
 		g.Get("/api/platform/access", p.List)
+		g.Get("/api/platform/activation", p.Activation)
 		g.Post("/api/platform/access/{id}/approve", p.Approve)
 		g.Post("/api/platform/access/{id}/reject", p.Reject)
 		g.Delete("/api/platform/access/{id}", p.DeleteRequest)

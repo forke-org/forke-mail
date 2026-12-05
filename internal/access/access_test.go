@@ -106,6 +106,33 @@ func TestEarlyAccessFlow(t *testing.T) {
 	}
 
 	ws := dbtest.QueryString(t, pool, `SELECT workspace_id::text FROM access_requests WHERE id = $1`, id)
+	if w := do("GET", "/api/platform/activation", "", "wrong"); w.Code != 404 {
+		t.Fatalf("unguarded activation %d", w.Code)
+	}
+	activation := func() (joined, sent int) {
+		t.Helper()
+		w := do("GET", "/api/platform/activation", "", "secret-token")
+		if w.Code != 200 {
+			t.Fatalf("activation %d %s", w.Code, w.Body)
+		}
+		var counts map[string]int
+		if err := json.Unmarshal(w.Body.Bytes(), &counts); err != nil {
+			t.Fatal(err)
+		}
+		return counts["joined"], counts["activated"]
+	}
+	initialJoined, initialSent := activation()
+	dbtest.Exec(t, pool, `UPDATE access_requests SET joined_at=now()-interval '8 days' WHERE id=$1`, id)
+	dbtest.Exec(t, pool, `
+		INSERT INTO transactional_messages (workspace_id,request_hash,fingerprint,to_address,from_address,subject,status,sent_at)
+		VALUES ($1,'hash','fixture','recipient@example.com','sender@example.com','Fixture','test',now()-interval '7 days')`, ws)
+	if joined, sent := activation(); joined != initialJoined+1 || sent != initialSent {
+		t.Fatalf("test send activation = %d/%d", sent, joined)
+	}
+	dbtest.Exec(t, pool, `UPDATE transactional_messages SET status='sent' WHERE workspace_id=$1 AND fingerprint='fixture'`, ws)
+	if joined, sent := activation(); joined != initialJoined+1 || sent != initialSent+1 {
+		t.Fatalf("production send activation = %d/%d", sent, joined)
+	}
 	var accounts struct{ Accounts []Account }
 	if err := json.Unmarshal(do("GET", "/api/platform/accounts", "", "secret-token").Body.Bytes(), &accounts); err != nil {
 		t.Fatal(err)
