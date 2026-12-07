@@ -16,11 +16,16 @@ const nextConfig = {
   skipTrailingSlashRedirect: dev,
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: false,
   agentRules: false,
   experimental: { agentFeedback: false },
   images: { unoptimized: true },
+  redirects: dev ? async () => [{ source: '/pricing/:legacy*', destination: '/#pricing', permanent: true }] : undefined,
   rewrites: dev
-    ? async () => [{ source: '/api/:path*', destination: 'http://localhost:8080/api/:path*' }]
+    ? async () => [
+      { source: '/api/recent-blogs', destination: 'https://www.forke.space/api/recent-blogs' },
+      { source: '/api/:path*', destination: 'http://localhost:8080/api/:path*' },
+    ]
     : undefined,
 };
 

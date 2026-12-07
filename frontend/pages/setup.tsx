@@ -338,7 +338,7 @@ function Done({ path, onSwitch }: { path: Path; onSwitch: () => void }) {
         ))}
       </div>
       <div className="mt-8 flex items-center justify-center gap-4">
-        <ButtonLink href="/" variant="primary">Go to overview</ButtonLink>
+        <ButtonLink href="/dashboard/" variant="primary">Go to overview</ButtonLink>
         <button type="button" onClick={onSwitch} className="text-[13px] text-muted hover:text-ink">{path === 'ai' ? 'Also set it up by hand' : 'Also connect an AI agent'}</button>
       </div>
     </div>

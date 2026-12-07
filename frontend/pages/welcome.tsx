@@ -45,7 +45,7 @@ export default function Welcome() {
       if (joining) await api('POST', '/api/team/join', { token, name: form.name, username: form.username, password: form.password });
       else await api('POST', '/api/access/invite', { token, ...form });
       await refreshMe();
-      router.replace('/?welcome=1');
+      router.replace('/dashboard/?welcome=1');
     } catch (err) {
       setError(describeError(err));
       setBusy(false);

@@ -128,7 +128,7 @@ function Sidebar({ onNavigate, onSearch }: { onNavigate: () => void; onSearch: (
   return (
     <div className="flex h-full flex-col">
       <div className="relative flex h-14 shrink-0 items-center px-5">
-        <Link href="/" onClick={onNavigate}><Logo /></Link>
+        <Link href="/dashboard/" onClick={onNavigate}><Logo /></Link>
         <span aria-hidden className="rail-x pointer-events-none absolute inset-x-0 bottom-0 h-px" />
       </div>
       <ProjectSwitcher />
@@ -197,7 +197,7 @@ function SettingsNav({ inactive, onNavigate }: { inactive: boolean; onNavigate?:
   return (
     <nav inert={inactive} className="no-scrollbar w-1/2 shrink-0 overflow-y-auto px-3 py-3" aria-label="Settings">
       <Link
-        href="/"
+        href="/dashboard/"
         onClick={onNavigate}
         aria-label="Settings, back to main menu"
         className="relative mb-2 flex h-8 w-full items-center justify-center rounded-[6px] bg-surface text-[13.5px] font-medium text-ink transition-colors hover:bg-surface-3"

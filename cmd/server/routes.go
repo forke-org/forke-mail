@@ -332,6 +332,11 @@ func newRouter(cfg config.Config, pool *pgxpool.Pool, lim limiters, svc services
 			public.Post("/dev/seed", seedH.Seed)
 			public.Method(http.MethodPost, "/dev/ses-event", &feedback.DevHandler{Processor: svc.feedback, Token: cfg.SeedToken, Failures: failures})
 		}
+		for _, path := range []string{"/pricing", "/pricing/"} {
+			public.Get(path, func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, "/#pricing", http.StatusMovedPermanently)
+			})
+		}
 		public.Handle("/*", frontend.Handler())
 	})
 	return r

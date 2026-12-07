@@ -159,7 +159,7 @@ func (n *Notifier) deliver(ctx context.Context, tx pgx.Tx, x notice) error {
 			"name":        firstName(p.Name),
 			"project":     x.Workspace,
 			"billing_url": strings.TrimRight(n.AppURL, "/") + "/billing/",
-			"pricing_url": strings.TrimRight(n.AppURL, "/") + "/pricing/",
+			"pricing_url": strings.TrimRight(n.AppURL, "/") + "/#pricing",
 		}
 		for k, v := range x.Data {
 			data[k] = v
