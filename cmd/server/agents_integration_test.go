@@ -152,7 +152,7 @@ func TestAgentsOAuthAndMCP(t *testing.T) {
 		"/llms.txt":                            "confirm_token",
 		"/llms-full.txt":                       "confirm_token",
 		"/robots.txt":                          "/.well-known/api-catalog",
-		"/sitemap.xml":                         "/pricing/",
+		"/sitemap.xml":                         "<loc>https://mail.forke.space/</loc>",
 		"/openapi.json":                        "\"openapi\": \"3.1.0\"",
 		"/skill.md":                            "name: forke-mail",
 		"/setup-prompt.md":                     "FORKE_MAIL_API_KEY",

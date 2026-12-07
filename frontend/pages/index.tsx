@@ -1,154 +1,113 @@
-/**
- * @fileoverview Forke Platform
- * @copyright (c) 2026 Forke Inc. (https://www.forke.space/)
- *
- * Source-Available License (Non-Commercial / Fair Source).
- * This source code is open for inspection, learning, and personal development.
- * Commercial use, hosting, or resale as a paid service without an explicit
- * commercial license from Forke Inc. is strictly prohibited.
- */
+/** @copyright (c) 2026 Forke Inc. (https://www.forke.space/) */
+import Head from 'next/head';
+import { ArrowDown, ArrowUpRight, Cable, Cloud, Code2, Layers3, Mail, Radio } from 'lucide-react';
+import PublicPricing, { fallbackPlans } from '../components/PublicPricing';
+import { GeistMono } from 'geist/font/mono';
+import Logo from '../components/Logo';
+import Footer from '../components/forke-site/Footer';
+import { HeroNav, StickyNav } from '../components/forke-site/Navbar';
+import { BlurWords, WaitlistButton, GhostButton, useInView } from '../components/forke-site/primitives';
+import GradientASCII from '../components/forke-site/GradientASCII';
+import HeroFrame from '../components/forke-site/HeroFrame';
+import MailVideo from '../components/forke-site/MailVideo';
 
-import clsx from 'clsx';
-import { Gauge, Megaphone, Send, Users, Zap } from 'lucide-react';
-import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
-import DataTable, { Columns, Strong } from '../components/DataTable';
-import { QuickStart, SetupBanner, useGoal } from '../components/QuickStart';
-import { Badge, ButtonLink, Card, Meter, PageHeader, Skeleton, Stat } from '../components/ui';
-import { api } from '../lib/api';
-import { formatDate, number, percent, rate } from '../lib/format';
-import { useMe, useSession } from '../lib/session';
-import type { ApiKey, Dashboard } from '../lib/types';
-import { useLoad } from '../lib/useLoad';
+const site = 'https://www.forke.space';
+const canonical = 'https://mail.forke.space/';
+const team = fallbackPlans.find(plan => plan.id === 'pro')!;
+const access = '/login/?access=1';
+const docs = site + '/docs/forke-mail';
+const description = 'Forke Mail is an email platform for developers and AI agents. Send transactional email and broadcasts through HTTP or SMTP, and manage delivery from one workspace.';
+const sample = `curl https://mail.forke.space/api/transactional \\
+  -H "Authorization: Bearer $FORKE_MAIL_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "to": "ada@example.com",
+    "from_address": "hello@example.com",
+    "subject": "Welcome aboard",
+    "text": "Your workspace is ready."
+  }'`;
 
-const sendingModes = {
-  log: { label: 'Test mode', tone: 'blue' as const },
-  sandbox: { label: 'Sandbox', tone: 'amber' as const },
-  production: { label: 'Live', tone: 'green' as const },
-};
-
-const breakdown: [string, string, string][] = [
-  ['delivered', 'Delivered', 'bg-success'],
-  ['opened', 'Opened', 'bg-accent'],
-  ['clicked', 'Clicked', 'bg-[#ffa347]'],
-  ['unsubscribed', 'Unsubscribed', 'bg-warning'],
-  ['bounced', 'Bounced', 'bg-danger'],
-  ['complained', 'Complained', 'bg-danger'],
+const stages = [
+  { title: 'Your app', detail: 'HTTP API · SMTP · CLI · MCP', icon: Code2 },
+  { title: 'Forke Mail', detail: 'Verify domains · Queue and route', icon: Layers3 },
+  { title: 'Amazon SES', detail: 'Send to recipient mail servers', icon: Cloud },
+  { title: 'Your workspace', detail: 'Deliveries · Events · Webhooks', icon: Radio },
+];
+const features = [
+  { title: 'Transactional email', detail: 'Send login codes, receipts and product alerts through the HTTP API or SMTP.', icon: Mail },
+  { title: 'Broadcasts and workflows', detail: 'Build audiences, reuse templates and trigger sequences from application events.', icon: Layers3 },
+  { title: 'Delivery visibility', detail: 'Inspect deliveries, track bounces and complaints, and receive signed webhooks.', icon: Radio },
+  { title: 'Tools for coding agents', detail: 'Connect over MCP or use the CLI. Exercise API calls in test mode before sending live.', icon: Cable },
 ];
 
-export default function Overview() {
-  const router = useRouter();
-  const me = useMe();
-  const { trial, proTrial, superAdmin } = useSession();
-  const [state] = useLoad(() => Promise.all([
-    api<Dashboard>('GET', '/api/dashboard'),
-    superAdmin ? api<{ keys: ApiKey[] }>('GET', '/api/keys') : Promise.resolve(null),
-  ]), [superAdmin]);
-  const [d, keys] = state.data || [null, null];
+const ember = ['#0d0503', '#3a1404', '#a03a02', '#FF7A00', '#FFA347', '#FFD9A8'];
 
-  const columns = useMemo<Columns<Dashboard['recent_emails'][number]>>(() => [
-    { accessorKey: 'subject', header: 'Email', cell: ({ row }) => <Strong sub={row.original.campaign_name}>{row.original.subject}</Strong> },
-    { accessorKey: 'status', header: 'Status', cell: ({ getValue }) => <Badge value={getValue()} /> },
-    { accessorKey: 'recipients', header: 'Recipients', meta: { className: 'text-right' }, cell: ({ getValue }) => <span className="tabular-nums">{number(getValue())}</span> },
-    { accessorKey: 'created_at', header: 'Created', cell: ({ getValue }) => <span className="text-muted">{formatDate(getValue())}</span> },
-  ], []);
-
-  const [goal, setGoal] = useGoal(me.workspace.id);
-  const setupKey = `forke-mail-setup-${me.workspace.id}`;
-  const [setupHidden, setSetupHidden] = useState(true);
-  useEffect(() => {
-    const state = window.localStorage.getItem(setupKey);
-    setSetupHidden(state === 'done' || state === 'hidden');
-  }, [setupKey]);
-  useEffect(() => {
-    if (!d || window.localStorage.getItem(setupKey)) return;
-    if (me.domains.length === 0 && d.emails_sent === 0 && d.sent_last_7_days === 0) {
-      window.localStorage.setItem(setupKey, 'seen');
-      router.replace('/setup/');
-    }
-  }, [d, me.domains.length, router, setupKey]);
-  const hideSetup = () => {
-    window.localStorage.setItem(setupKey, 'hidden');
-    setSetupHidden(true);
-  };
-
-  const events = d?.events_last_7_days || {};
-  const delivered = events.delivered || 0;
-  const maxEvent = Math.max(1, ...breakdown.map(([k]) => events[k] || 0));
-  const { sent_this_month: month, monthly_limit: monthLimit, workspace_sent_this_month: wsMonth, plan_monthly_limit: planLimit } = me.quota;
-  const first = me.user ? me.user.name.split(' ')[0] : me.workspace.name;
-  const cap = planLimit > 0 ? planLimit : monthLimit;
-  const sentMonth = planLimit > 0 ? wsMonth : month;
-
-  return (
-    <>
-      <PageHeader
-        title={`Welcome back, ${first}`}
-        description={`${me.workspace.name} · ${trial ? 'Trial' : proTrial ? 'Pro (14-day trial)' : me.workspace.plan.charAt(0).toUpperCase() + me.workspace.plan.slice(1)} workspace`}
-        meta={d ? <Badge value={sendingModes[d.sending_mode].label} tone={sendingModes[d.sending_mode].tone} /> : null}
-        actions={(
-          <>
-            <ButtonLink href="/transactional/?test=1" icon={Zap}>Send test</ButtonLink>
-            <ButtonLink href="/campaigns/" variant="primary" icon={Megaphone}>New broadcast</ButtonLink>
-          </>
-        )}
-      />
-      {d && !goal && !setupHidden && (me.domains.length === 0 || d.emails_sent === 0) ? <SetupBanner onDismiss={hideSetup} /> : null}
-      {d && goal ? (
-        <QuickStart goal={goal} domains={me.domains} hasKey={Boolean(keys && keys.keys.length)} canKeys={superAdmin} contacts={d.contacts}
-          sent={d.sent_last_7_days + d.emails_sent} campaigns={d.campaigns} email={me.user?.email || 'you@example.com'} onChange={() => setGoal(null)} />
-      ) : null}
-      {me.warmup.active ? (
-        <Card title={`Warm-up · day ${me.warmup.day} of 14`} className="mb-6" description="New projects start with a growing daily broadcast limit so inbox providers learn to trust your domain. Transactional email is never limited by warm-up."
-          actions={<span className="text-[13px] text-muted tabular-nums">{number(me.warmup.used_today)} / {number(me.warmup.cap)} today</span>}>
-          <Meter value={me.warmup.used_today} max={me.warmup.cap} tone="accent" />
-          <p className="mt-3 text-xs text-muted">Limit grows 200 → 500 → 1,000 → 2,000 → 5,000 a day{me.warmup.ends_at ? `, and ends on ${formatDate(me.warmup.ends_at)}` : ''}.</p>
-        </Card>
-      ) : null}
-      <div className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] bg-line shadow-card lg:grid-cols-4">
-        <Stat icon={Users} tone="accent" label="Contacts" value={d ? number(d.contacts) : <Skeleton className="h-8 w-16" />} hint={d ? `${number(d.active_contacts)} active` : ' '} />
-        <Stat icon={Send} tone="blue" label="Sent today" value={d ? number(d.sent_today) : <Skeleton className="h-8 w-16" />} hint={d ? `${number(d.sent_last_7_days)} in the last 7 days` : ' '} />
-        <Stat icon={Megaphone} tone="green" label="Delivery rate" value={d ? percent(delivered, d.sent_last_7_days) : <Skeleton className="h-8 w-16" />} hint="Last 7 days" />
-        {trial
-          ? <Stat icon={Gauge} tone="amber" label="Trial sends left" value={number(Math.max(0, me.quota.trial_limit - me.quota.trial_used))} hint={`of ${number(me.quota.trial_limit)}`} />
-          : <Stat icon={Gauge} tone="amber" label="Sent this month" value={number(sentMonth)} hint={cap > 0 ? `of ${number(cap)} allowance` : 'No monthly cap'}>{cap > 0 ? <Meter value={Math.min(sentMonth, cap)} max={cap} className="mt-2" /> : null}</Stat>}
+function MailHero() {
+  const [ref, inView] = useInView<HTMLDivElement>();
+  return <HeroFrame>
+    <GradientASCII className="!absolute inset-0 -z-10" colors={ember} shape="horizon" flipY
+      characters=" .:-=+*x#%@" cellSize={15} density={0.85} glyphOpacity={0.9} glow={0.45}
+      flicker={0.25} softness={0.75} scale={1} flow={0.6} speed={0.9} gradientOpacity={0.85}
+      grain={0.07} scrambleRadius={0.09} clickEffect="wave" fontFamily={GeistMono.style.fontFamily} />
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[45%] bg-linear-to-b from-[#0b0604]/85 to-transparent" />
+    <HeroNav />
+    <header className="mail-hero-copy relative mx-auto max-w-[880px] px-6 text-center">
+      <Logo size="lg" className="animate-mail-rise" />
+      <h1 className="mt-6 text-[42px] font-medium leading-[1.03] tracking-[-0.045em] sm:text-[66px]">
+        <BlurWords text="Email for developers." className="block text-white" />
+        <BlurWords text="From first send to scale." className="block text-white/55" delay={180} />
+      </h1>
+      <p className="animate-mail-rise mx-auto mt-6 max-w-[480px] text-base leading-7 text-white/65" style={{ animationDelay: '340ms' }}>Send transactional email, build broadcasts, and automate workflows through one API or SMTP.</p>
+      <div className="animate-mail-rise mt-8 flex flex-wrap justify-center gap-3" style={{ animationDelay: '420ms' }}>
+        <WaitlistButton />
+        <GhostButton href="#pricing">View pricing <ArrowDown size={15} /></GhostButton>
       </div>
-      <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Card title="Engagement" description="Events recorded in the last 7 days">
-          <div className="flex flex-col gap-3.5">
-            {breakdown.map(([key, label, color]) => {
-              const n = events[key] || 0;
-              return (
-                <div key={key} className="grid grid-cols-[110px_minmax(0,1fr)_64px] items-center gap-3 text-[13px]">
-                  <span className="text-ink-2">{label}</span>
-                  <div className="h-2 overflow-hidden rounded-[2px] bg-surface-3">
-                    <div className={clsx('h-full rounded-[2px] transition-[width] duration-700', color)} style={{ width: d ? `${Math.max(n ? 2 : 0, (n / maxEvent) * 100)}%` : '0%' }} />
-                  </div>
-                  <span className="text-right text-ink tabular-nums">{d ? number(n) : '-'}</span>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-        <Card title="Sending limits" description="How fast and how much this workspace can send">
-          <div className="flex flex-col">
-            <div className="flex items-center justify-between border-b border-line pb-3 text-[13px]"><span className="text-muted">Send rate</span><span className="text-ink tabular-nums">{rate(me.rate_limits.send_per_second)} / second</span></div>
-            <div className="flex items-center justify-between border-b border-line py-3 text-[13px]"><span className="text-muted">Daily limit</span><span className="text-ink tabular-nums">{me.quota.daily_limit > 0 ? number(me.quota.daily_limit) : 'Unlimited'}</span></div>
-            <div className="flex items-center justify-between border-b border-line py-3 text-[13px]"><span className="text-muted">Monthly cap</span><span className="text-ink tabular-nums">{monthLimit > 0 ? number(monthLimit) : 'None'}</span></div>
-            <div className="flex items-center justify-between pt-3 text-[13px]"><span className="text-muted">Verified identities</span><span className="text-ink tabular-nums">{me.domains.length}</span></div>
-          </div>
-        </Card>
-      </div>
-      <Card title="Recent broadcasts" flush actions={<ButtonLink size="sm" variant="ghost" href="/campaigns/">View all</ButtonLink>}>
-        <DataTable
-          columns={columns}
-          data={d ? d.recent_emails : null}
-          error={state.error}
-          noun="emails"
-          onRowClick={(e) => router.push(e.status === 'draft' ? `/emails/edit/?id=${e.id}` : `/emails/view/?id=${e.id}`)}
-          empty={{ title: 'No broadcasts yet', hint: 'Create a campaign and write your first email.' }}
-        />
-      </Card>
-    </>
-  );
+    </header>
+    <div ref={ref} className="mail-product-film animate-mail-rise relative mx-auto overflow-hidden rounded-t-xl border border-white/15 bg-[#151414]" style={{ animationDelay: '520ms' }}>
+      <MailVideo active={inView} />
+    </div>
+  </HeroFrame>;
+}
+
+export default function MailHome() {
+  return <div className="mail-public" id="top">
+    <Head>
+      <title>Forke Mail — Email API, SMTP and Broadcasts</title>
+      <meta name="description" content={description} />
+      <link rel="canonical" href={canonical} />
+      <meta property="og:url" content={canonical} />
+      <meta property="og:title" content="Forke Mail — Email API, SMTP and Broadcasts" />
+      <meta property="og:description" content={description} />
+    </Head>
+    <StickyNav />
+    <main>
+      <MailHero />
+      <div className="mail-rail mail-inpage"><a href="#architecture">Architecture</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#comparison">Compare</a></div>
+      <section id="architecture" className="mail-rail mail-section">
+        <h2 className="mail-section-title">Follow an email from send to delivery.</h2>
+        <p className="mail-section-copy">Submit a message to Forke Mail. Amazon SES handles delivery, and feedback returns to your workspace for inspection and webhook delivery.</p>
+        <ol className="mail-diagram" aria-label="Email delivery flow">{stages.map(({title, detail, icon: Icon}) => <li key={title}><div className="mail-model" aria-hidden="true"><div className="mail-model-base" /><div className="mail-model-top"><Icon size={30} strokeWidth={1.35} /></div></div><strong>{title}</strong><span>{detail}</span></li>)}</ol>
+      </section>
+      <section id="features" className="mail-rail mail-section">
+        <h2 className="mail-section-title">The tools behind every send.</h2>
+        <div className="mail-features">{features.map(({title, detail, icon: Icon}) => <article key={title}><Icon size={22} strokeWidth={1.5} /><h3>{title}</h3><p>{detail}</p></article>)}</div>
+      </section>
+      <section className="mail-rail mail-section mail-developer">
+        <div><h2 className="mail-section-title">Send from the tools you use.</h2><p className="mail-section-copy">Use HTTP or SMTP from your app, the CLI from your terminal, or connect a coding agent over MCP.</p></div>
+        <div className="mail-code"><div><Code2 size={16} /> Send an email <span>HTTP API</span></div><pre><code>{sample}</code></pre><a href={docs}>Read the documentation <ArrowUpRight size={13} /></a></div>
+      </section>
+      <PublicPricing />
+      <section id="comparison" className="mail-rail mail-section">
+        <h2 className="mail-section-title">Compare published plans.</h2>
+        <p className="mail-section-copy">Selected monthly USD plans and included volumes, checked December 2026. Each plan has its own limits and feature set.</p>
+        <table className="mail-comparison"><thead><tr><th scope="col">Plan</th><th scope="col">Monthly price</th><th scope="col">Emails per month</th></tr></thead><tbody>
+          <tr><th scope="row"><a href="#pricing">Forke Mail Team</a></th><td>{'$' + team.monthly_usd_cents / 100}</td><td>{team.monthly_emails.toLocaleString('en-US')}</td></tr>
+          <tr><th scope="row"><a href="https://resend.com/pricing">Resend Pro</a></th><td>$20</td><td>50,000</td></tr>
+          <tr><th scope="row"><a href="https://postmarkapp.com/pricing">Postmark Basic</a></th><td>$15</td><td>10,000</td></tr>
+        </tbody></table>
+      </section>
+      <section className="mail-rail mail-end"><h2 className="mail-section-title">Build your first send.</h2><a className="mail-button mail-primary" href={access}>Request early access <ArrowUpRight size={15} /></a></section>
+    </main>
+    <Footer />
+  </div>;
 }

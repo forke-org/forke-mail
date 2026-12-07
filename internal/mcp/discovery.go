@@ -68,7 +68,6 @@ func (h *Handler) Robots(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte(`User-agent: *
 Allow: /$
 Allow: /login/
-Allow: /pricing/
 Allow: /api/public/pricing$
 Allow: /_next/static/
 Allow: /forke-mark.png
@@ -95,7 +94,7 @@ func (h *Handler) Sitemap(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>` + h.baseURL() + `/pricing/</loc></url>
+  <url><loc>` + h.baseURL() + `/</loc></url>
 </urlset>
 `))
 }

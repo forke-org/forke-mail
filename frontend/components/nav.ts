@@ -23,7 +23,7 @@ export interface NavItem {
 }
 
 export const navGroups: { label: string | null; items: NavItem[] }[] = [
-  { label: null, items: [{ href: '/', label: 'Overview', icon: LayoutDashboard, keywords: 'home dashboard' }] },
+  { label: null, items: [{ href: '/dashboard/', label: 'Overview', icon: LayoutDashboard, keywords: 'home dashboard' }] },
   {
     label: 'Sending',
     items: [

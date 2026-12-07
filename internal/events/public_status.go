@@ -59,9 +59,9 @@ type statusReport struct {
 
 const windowQuery = `
 	WITH sends AS (
-		SELECT sent_at, delivered_at, bounced_at, complained_at FROM email_recipients WHERE sent_at >= now() - $1::interval
+		SELECT sent_at, delivered_at, bounced_at, complained_at FROM email_recipients WHERE sent_at IS NOT NULL AND sent_at >= COALESCE(now() - $1::interval, '-infinity'::timestamptz)
 		UNION ALL
-		SELECT sent_at, delivered_at, bounced_at, complained_at FROM transactional_messages WHERE sent_at >= now() - $1::interval
+		SELECT sent_at, delivered_at, bounced_at, complained_at FROM transactional_messages WHERE status <> 'test' AND sent_at IS NOT NULL AND sent_at >= COALESCE(now() - $1::interval, '-infinity'::timestamptz)
 	)
 	SELECT COUNT(*), COUNT(delivered_at), COUNT(bounced_at), COUNT(complained_at),
 		percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM delivered_at - sent_at)) FILTER (WHERE delivered_at IS NOT NULL),
@@ -95,7 +95,8 @@ func (p *PublicStatus) ttl() time.Duration {
 func (p *PublicStatus) build(ctx context.Context) ([]byte, error) {
 	rep := statusReport{Status: "operational", GeneratedAt: time.Now().UTC(), Windows: map[string]statusWindow{}, Infrastructure: "Amazon SES"}
 	rep.Limits.MaxBounceRate, rep.Limits.MaxComplaintRate = p.MaxBounceRate, p.MaxComplaintRate
-	for name, interval := range map[string]string{"24h": "24 hours", "7d": "7 days", "30d": "30 days"} {
+	day, week, month, quarter := "24 hours", "7 days", "30 days", "90 days"
+	for name, interval := range map[string]*string{"24h": &day, "7d": &week, "30d": &month, "90d": &quarter, "all": nil} {
 		var win statusWindow
 		if err := p.Pool.QueryRow(ctx, windowQuery, interval).Scan(&win.Sent, &win.Delivered, &win.Bounced, &win.Complained, &win.DeliverySecondsP50, &win.DeliverySecondsP95); err != nil {
 			return nil, err
